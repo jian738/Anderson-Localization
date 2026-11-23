@@ -123,6 +123,21 @@ def test_weighted_linear_fit_known_cases():
     assert g["coef"][0] == pytest.approx(m) and np.sqrt(g["cov"][0, 0]) == pytest.approx(se)
     assert g["chi2"] == pytest.approx(chi2) and g["dof"] == dof
 
+# ---------------------------------------------------------------- git hygiene
+
+def test_reports_tracked_but_raw_cache_ignored():
+    # Bug (Nov 23): `results/` in .gitignore also matched docs/results/, silently
+    # excluding stage reports and figures from commits. Pattern is now `/results/`.
+    import subprocess
+
+    def ignored(path):
+        r = subprocess.run(["git", "-C", str(REPO_ROOT), "check-ignore", "-q", path])
+        return r.returncode == 0
+
+    assert not ignored("docs/results/stage-1.md")
+    assert not ignored("docs/results/stage-1-figures/F1_xi_vs_W.png")
+    assert ignored("results/full/stage1/anything.npz")
+
 # ---------------------------------------------------------------- guard
 
 ALLOWED_BENCHMARK_IMPORTERS = {"benchmarks.py", "plots.py", "run.py"}
