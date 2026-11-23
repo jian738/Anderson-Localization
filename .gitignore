@@ -1,6 +1,6 @@
 # Raw simulation cache: regenerable from code + seeds (plays the role of runs/)
-results/
-figures/quick/
+/results/
+/figures/quick/
 
 # Python
 __pycache__/

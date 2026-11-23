@@ -1,0 +1,184 @@
+"""Figures. One style for all stages; every number plotted comes from analysis dicts
+built from cached results (anderson/stageN.analyze), never from fresh simulation.
+
+Style: light slide surface; at most 3 categorical series per panel, using the first
+three slots of the dataviz reference palette (validated all-pairs for colour-vision
+deficiency), each with its own marker as secondary encoding; analytical predictions
+are grey dashed lines labelled directly; solid hairline grid; no twin axes.
+"""
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
+import numpy as np  # noqa: E402
+
+from . import transfer1d as t1  # noqa: E402
+from .config import DOCS_RESULTS_DIR, FIGURES_DIR  # noqa: E402
+
+SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a")     # slots 1-3: blue, orange, aqua
+MARKERS = ("o", "s", "^")
+PRED = dict(color=INK2, ls="--", lw=1.4, zorder=1)
+
+
+def apply_style() -> None:
+    """Slide-readable defaults (sizes chosen for a 16:9 slide at full width)."""
+    plt.rcParams.update({
+        "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
+        "font.size": 13, "axes.titlesize": 14, "axes.labelsize": 14, "legend.fontsize": 12,
+        "xtick.labelsize": 12, "ytick.labelsize": 12,
+        "axes.edgecolor": INK2, "axes.labelcolor": INK, "text.color": INK,
+        "xtick.color": INK2, "ytick.color": INK2, "axes.linewidth": 0.8,
+        "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "grid.linestyle": "-",
+        "axes.spines.top": False, "axes.spines.right": False,
+        "legend.frameon": False, "lines.linewidth": 2, "lines.markersize": 7,
+        "errorbar.capsize": 0,
+    })
+
+
+def _series(i: int) -> dict:
+    """Colour + marker for series i (i < 3; more series must be faceted)."""
+    if i >= len(SERIES):
+        raise ValueError("at most 3 categorical series per panel; facet instead")
+    return dict(color=SERIES[i], marker=MARKERS[i], mec=SURFACE, mew=1.0)
+
+
+def _save(fig, name: str, out_dir) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_dir / f"{name}.pdf", bbox_inches="tight")
+    fig.savefig(out_dir / f"{name}.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _panel_label(ax, s: str) -> None:
+    ax.text(0.0, 1.03, s, transform=ax.transAxes, fontweight="bold", color=INK, va="bottom")
+
+
+# ---------------------------------------------------------------- Stage 1
+
+def f1_xi_vs_W(res: dict):
+    """F1: (a) xi vs W at E = 0, log-log, with 96/W^2 and 105.05/W^2;
+    (b) xi W^2 / prediction vs W^2 with the pre-registered extrapolation fits."""
+    ex = res["extrapolation"]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.6))
+    rows0 = sorted((r for r in ex["rows"] if r["E"] == 0.0), key=lambda r: r["W"])
+    W = np.array([r["W"] for r in rows0])
+    a.errorbar(W, [r["xi"] for r in rows0], [r["xi_se"] for r in rows0], ls="none",
+               label="numerics, E = 0", **_series(0))
+    Wl = np.geomspace(0.2, 10, 100)
+    a.plot(Wl, 105.045 / Wl**2, **PRED, label="105.05 / W²  (Kappus–Wegner)")
+    a.plot(Wl, 96 / Wl**2, color=INK2, ls=":", lw=1.4, zorder=1, label="96 / W²  (Thouless)")
+    a.set(xscale="log", yscale="log", xlabel="disorder W  (units of t)", ylabel="localization length ξ")
+    a.legend(loc="lower left", fontsize=11)
+    _panel_label(a, "a")
+
+    for i, E in enumerate((0.0, 0.5, 1.0)):
+        pts = sorted((r for r in ex["rows"] if r["E"] == E and r["W"] <= 2), key=lambda r: r["W"])
+        x = np.array([p["W"] ** 2 for p in pts])
+        st = _series(i)
+        lab = "E = 0  (vs 105.05)" if E == 0 else f"E = {E}  (vs 96(1−E²/4))"
+        b.errorbar(x, [p["ratio"] for p in pts], [p["ratio_se"] for p in pts], ls="none", label=lab, **st)
+        fit = ex["fits"][str(E)]
+        coef = fit[fit["used"]]["coef"]
+        xs = np.linspace(0, 4.1, 100)
+        b.plot(xs, np.polyval(coef[::-1], xs), color=st["color"], lw=1.2, alpha=0.8)
+        b.errorbar([-0.08 + 0.08 * i], [coef[0]], [fit[fit["used"]]["a_se"]], color=st["color"],
+                   marker="D", ms=6, ls="none", mec=SURFACE)
+    b.axhline(1.0, **PRED)
+    b.set(xlabel="W²", ylabel="ξ W² / prediction", xlim=(-0.3, 4.3))
+    b.text(0.05, 1.0035, "prediction (W → 0)", color=INK2, fontsize=11)
+    b.legend(loc="lower left", fontsize=11)
+    _panel_label(b, "b")
+    fig.tight_layout()
+    return fig
+
+
+def f2_xi_vs_E(res: dict):
+    """F2: xi(E) at W = 1 across the band with the parabola; zoom on E = 0."""
+    rows = res["escan"]["rows"]
+    E = np.array([r["E"] for r in rows])
+    xi = np.array([r["xi"] for r in rows])
+    se = np.array([r["xi_se"] for r in rows])
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.6))
+    Ep = np.linspace(-2, 2, 400)
+    for ax, lim in ((a, None), (b, 0.26)):
+        sel = np.ones_like(E, bool) if lim is None else np.abs(E) <= lim
+        ax.errorbar(E[sel], xi[sel], se[sel], ls="none", label="numerics, W = 1", ms=4 if lim is None else 6,
+                    **_series(0))
+        Es = Ep if lim is None else np.linspace(-lim, lim, 200)
+        ax.plot(Es, 96 * (1 - Es**2 / 4), **PRED, label="96 (1 − E²/4)  (Thouless)")
+        ax.set(xlabel="energy E  (units of t)", ylabel="localization length ξ")
+    b.axhline(105.045, color=INK2, ls=":", lw=1.4, zorder=1, label="105.05  (Kappus–Wegner, E = 0)")
+    a.set_ylim(0, 115)
+    b.set_ylim(93.5, 106.5)
+    _panel_label(a, "a")
+    _panel_label(b, "b   zoom on the band centre")
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.legend(*b.get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=12,
+               bbox_to_anchor=(0.5, 0.0))
+    return fig
+
+
+def f3_lnT(res: dict):
+    """F3: <ln T> and Var(ln T) vs L/xi for three W (single-parameter scaling)."""
+    rows = res["lnT"]["rows"]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+    for i, W in enumerate(sorted({r["W"] for r in rows})):
+        rs = sorted((r for r in rows if r["W"] == W), key=lambda r: r["L"])
+        x = np.array([r["L_over_xi"] for r in rs])
+        dodge = 1.04 ** (i - 1)          # display only: +-4 % so equal L/xi do not hide each other
+        st, lab = _series(i), f"W = {W}"
+        axes[0].errorbar(x * dodge, [r["mean_ratio"] for r in rs], [r["mean_ratio_se"] for r in rs],
+                         ls="none", label=lab, **st)
+        axes[1].errorbar(x * dodge, [r["var_ratio"] for r in rs], [r["var_ratio_se"] for r in rs],
+                         ls="none", label=lab, **st)
+        var = np.array([r["var_ratio"] * abs(r["mean"]) for r in rs])
+        m = np.abs([r["mean"] for r in rs])
+        axes[2].plot(np.sqrt(x[1:] * x[:-1]) * dodge, np.diff(var) / np.diff(m), ls="none", label=lab, **st)
+    axes[0].axhline(1.0, **PRED)
+    axes[0].set(ylabel="⟨ln T⟩ / (−2L/ξ)", ylim=(0.95, 1.05))
+    axes[1].axhline(2.0, **PRED)
+    axes[1].set(ylabel="Var(ln T) / |⟨ln T⟩|", ylim=(0, 2.2))
+    axes[2].axhline(2.0, **PRED)
+    axes[2].set(ylabel="Δ Var(ln T) / Δ|⟨ln T⟩|", ylim=(0, 2.2))
+    for ax, lab in zip(axes, ("a", "b", "c   increments between neighbouring L")):
+        ax.set(xscale="log", xlabel="L / ξ", xlim=(0.06, 15))
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        _panel_label(ax, lab)
+    axes[0].legend(loc="lower right")
+    axes[1].legend(loc="lower right")
+    axes[2].legend(loc="lower right")
+    fig.tight_layout()
+    return fig
+
+
+def s1_transient(res: dict):
+    """S1: no-burn vs burned estimates against chain length, W = 1 (test 4b)."""
+    rows = [g for g in res["growth"]["rows"] if g["W"] == 1.0]
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    for i, g in enumerate(sorted(rows, key=lambda g: g["E"])):
+        st = _series(i)
+        t = [r for r in g["table"] if "ratio_noburn" in r and "ratio_burn" in r]
+        n = np.array([r["N_over_xi"] for r in t])
+        ax.axhspan(g["ratio_inf"] - g["ratio_inf_se"], g["ratio_inf"] + g["ratio_inf_se"],
+                   color=st["color"], alpha=0.15, lw=0)
+        ax.errorbar(n, [r["ratio_burn"] for r in t], [r["ratio_burn_se"] for r in t], ls="none",
+                    label=f"E = {g['E']}, burn 10ξ", **st)
+        ax.errorbar(n * 1.08, [r["ratio_noburn"] for r in t], [r["ratio_noburn_se"] for r in t],
+                    ls="none", color=st["color"], marker=st["marker"], mfc=SURFACE, mew=1.5,
+                    label=f"E = {g['E']}, no burn")
+    ax.axhline(1.0, **PRED)
+    ax.set(xscale="log", xlabel="measured length N / ξ", ylabel="ξ W² / prediction  (W = 1)")
+    ax.legend(loc="lower right", fontsize=10, ncol=2)
+    fig.tight_layout()
+    return fig
+
+
+def stage1_figures(res: dict, mode: str) -> None:
+    """Write F1-F3 and S1 for Stage 1 (full: docs/results/stage-1-figures; quick: figures/quick)."""
+    apply_style()
+    out = DOCS_RESULTS_DIR / "stage-1-figures" if mode == "full" else FIGURES_DIR / "quick"
+    for name, f in (("F1_xi_vs_W", f1_xi_vs_W), ("F2_xi_vs_E", f2_xi_vs_E),
+                    ("F3_lnT_vs_L", f3_lnT), ("S1_transient", s1_transient)):
+        _save(f(res), name, out)
