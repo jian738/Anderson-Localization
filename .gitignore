@@ -1,0 +1,25 @@
+# Raw simulation cache: regenerable from code + seeds (plays the role of runs/)
+results/
+figures/quick/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# LaTeX build products (docs/analytics.tex is tracked, its build files are not)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.bbl
+*.blg
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

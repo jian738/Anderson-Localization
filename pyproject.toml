@@ -1,0 +1,12 @@
+[project]
+name = "anderson"
+version = "0.0.1"
+description = "Numerics for 'Anderson localization and finite-size crossover' (Phys 262 / AP 284)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+# Fast tests run by default; acceptance tests (minutes) run with `pytest -m slow`.
+addopts = "-m 'not slow'"
+markers = ["slow: acceptance tests against analytical predictions (minutes)"]

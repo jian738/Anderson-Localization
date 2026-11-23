@@ -1,0 +1,12 @@
+# Exact versions of the `compbio` conda env used to produce every result in this repo.
+# Each cached result also records the versions it ran with (anderson/cache.py).
+# To recreate separately: conda env create -f environment.yml
+name: anderson
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11.15
+  - numpy=1.26.4
+  - scipy=1.16.3
+  - matplotlib=3.11.0
+  - pytest=9.1.1
