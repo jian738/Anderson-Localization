@@ -110,6 +110,19 @@ def test_weighted_mean_and_chi2():
     assert se == pytest.approx(1 / np.sqrt(2))
     assert stats.chi2_q(3.7, 4) == pytest.approx(st.chi2.sf(3.7, 4))
 
+
+def test_weighted_linear_fit_known_cases():
+    # Exact line: zero chi2, coefficients recovered.
+    x = np.array([0.0, 1.0, 2.0, 3.0])
+    f = stats.weighted_linear_fit(np.c_[np.ones(4), x], 2 + 3 * x, np.ones(4))
+    assert np.allclose(f["coef"], [2, 3]) and f["chi2"] < 1e-20 and f["dof"] == 2
+    # Constant model = weighted mean, with the same error and chi2.
+    v, s = np.array([1.0, 3.0, 2.5]), np.array([1.0, 2.0, 0.5])
+    g = stats.weighted_linear_fit(np.ones((3, 1)), v, s)
+    m, se, chi2, dof = stats.weighted_mean(v, s)
+    assert g["coef"][0] == pytest.approx(m) and np.sqrt(g["cov"][0, 0]) == pytest.approx(se)
+    assert g["chi2"] == pytest.approx(chi2) and g["dof"] == dof
+
 # ---------------------------------------------------------------- guard
 
 ALLOWED_BENCHMARK_IMPORTERS = {"benchmarks.py", "plots.py", "run.py"}

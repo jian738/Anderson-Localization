@@ -45,3 +45,21 @@ def weighted_mean(values, se) -> tuple[float, float, float, int]:
 def chi2_q(chi2: float, dof: int) -> float:
     """Goodness of fit Q = P(chi2_dof >= chi2)."""
     return float(_st.chi2.sf(chi2, dof))
+
+
+def weighted_linear_fit(X: np.ndarray, y, se) -> dict:
+    """Weighted least squares y ~ X @ coef with KNOWN standard errors se.
+
+    In:  X, design matrix (n, p); y, se, shape (n,).
+    Out: dict(coef, cov, chi2, dof, Q). cov is (X^T C^-1 X)^-1, not rescaled by
+         chi2/dof: the errors are measured, so a bad chi2 is reported, not absorbed.
+    """
+    X = np.asarray(X, dtype=float)
+    se = np.asarray(se, dtype=float)
+    Xw, yw = X / se[:, None], np.asarray(y, dtype=float) / se
+    coef = np.linalg.lstsq(Xw, yw, rcond=None)[0]
+    cov = np.linalg.inv(Xw.T @ Xw)
+    resid = yw - Xw @ coef
+    chi2, dof = float(resid @ resid), X.shape[0] - X.shape[1]
+    return dict(coef=coef, cov=cov, chi2=chi2, dof=dof,
+                Q=chi2_q(chi2, dof) if dof > 0 else float("nan"))
