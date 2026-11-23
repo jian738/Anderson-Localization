@@ -8,7 +8,7 @@ scaling, level-spacing ratios).
 | Stage | Content | State |
 |---|---|---|
 | 0 | Scaffold: seeds, cache, block statistics | done |
-| 1 | 1D transfer matrix | waiting for `docs/analytics.tex` |
+| 1 | 1D transfer matrix | done (v1): `docs/results/stage-1.md` |
 | 2 | 3D bars, Λ_M | — |
 | 3 | Crossings, slopes, FSS collapse | — |
 | 4 | Level-spacing ratio on cubes | — |
@@ -16,6 +16,13 @@ scaling, level-spacing ratios).
 ## Environment
 Use the `compbio` conda env. Exact versions are in `environment.yml`, and every
 cached result records the versions it ran with.
+
+## Run
+```bash
+python -m anderson.run stage1 --quick   # smoke test, ~2 s
+python -m anderson.run stage1           # full, ~45 s on 8 workers
+python -m anderson.run figures          # regenerate figures from cache only
+```
 
 ## Tests
 ```bash

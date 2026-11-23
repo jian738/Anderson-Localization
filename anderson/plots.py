@@ -46,7 +46,9 @@ def _series(i: int) -> dict:
 
 def _save(fig, name: str, out_dir) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir / f"{name}.pdf", bbox_inches="tight")
+    # No creation timestamp: identical data must give identical files, so reruns do not
+    # show up as spurious diffs in git.
+    fig.savefig(out_dir / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     fig.savefig(out_dir / f"{name}.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
