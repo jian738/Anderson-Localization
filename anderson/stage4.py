@@ -72,6 +72,34 @@ def stage4_jobs(mode: str) -> dict[tuple, list[Job]]:
     return out
 
 
+# ---------------------------------------------------------------- fitter validation (pre-data)
+
+# Truth for synthetic r~ data, built BEFORE production from the pilot only (a test fixture,
+# not a result): r_c ~ 0.515; a_01 from the L = 12 slope -0.0069/W at nu = 1.57;
+# a_11 = 0.5 makes the L = 6 slope ~ -0.0018 (pilot) via the irrelevant term; a_10 = -0.3
+# with y = -2 gives a crossing drift of the size the pilot hints at. Same _basis as Stage 3,
+# a_ij order i outer, j inner (n_R = 2, n_I = 1).
+R_SYNTH_TRUTH = dict(wc=16.5, nu=1.57, y=-2.0, b=0.0,
+                     a=[0.515, -0.0236, 0.0, -0.3, 0.50, 0.0])
+SE_TARGET = 0.0012
+
+
+def dense_layout(Ls=(6, 8, 10, 12, 14), Ws=DENSE_W, se=SE_TARGET):
+    """(L, W, se) arrays for the dense production grid at the design SE."""
+    L, W = (a.ravel().astype(float) for a in np.meshgrid(Ls, Ws, indexing="ij"))
+    return L, W, np.full(L.size, se)
+
+
+def validate_r_fitter(n_sets: int = 200, **model) -> dict:
+    """Stage 3 validate_fitter on the r~ fixture at the production layout and design SE.
+    Answers before data: can this design recover W_c, nu, y at all?"""
+    from .config import MASTER_SEED
+    from .stage3 import validate_fitter
+    L, W, se = dense_layout()
+    return validate_fitter(L, W, se, n_sets=n_sets, seed=(MASTER_SEED, 4, 1),
+                           truth=R_SYNTH_TRUTH, truth_model=dict(n_R=2, n_I=1), **model)
+
+
 def point_samples(mode: str, key: str = "r10") -> dict[tuple, np.ndarray]:
     """{(L, W): per-realisation mean r~ pooled over batches} from the cache."""
     return {k: np.concatenate([np.asarray(load(j, mode)[key]) for j in js])

@@ -37,3 +37,15 @@ def test_job_reproducible(tmp_path, monkeypatch):
     for k in a:
         assert np.array_equal(a[k], b[k])
     assert a["r10"].shape == (5,) and np.all((a["r10"] > 0) & (a["r10"] < 1))
+
+
+def test_validate_fitter_uses_given_truth():
+    # Stage 3's validator must score pulls against the truth passed in, not its Lambda
+    # fixture (otherwise the Stage 4 validation would report pulls about the wrong W_c).
+    from anderson.stage3 import validate_fitter
+    L, W, se = stage4.dense_layout(se=1e-5)        # near-noiseless: fits hit the truth
+    r = validate_fitter(L, W, se, n_sets=3, truth=stage4.R_SYNTH_TRUTH,
+                        truth_model=dict(n_R=2, n_I=1), n_R=2, n_I=1,
+                        start=dict(wc=16.5, nu=1.57, y=-2.0, b=0.0))
+    assert abs(r["wc"]["mean_fit"] - 16.5) < 0.01
+    assert abs(r["nu"]["mean_fit"] - 1.57) < 0.01

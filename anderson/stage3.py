@@ -391,16 +391,21 @@ def synthetic_dataset(M, W, se, rng, truth=SYNTH_TRUTH, n_R=2, n_I=1):
     return X @ np.array(truth["a"]) + rng.normal(0, 1, len(M)) * se
 
 
-def validate_fitter(M, W, se, n_sets: int = 200, seed=(MASTER_SEED, 3, 4), **model) -> dict:
+def validate_fitter(M, W, se, n_sets: int = 200, seed=(MASTER_SEED, 3, 4), truth=SYNTH_TRUTH,
+                    truth_model=None, **model) -> dict:
     """Refit synthetic data sets with known truth; report bias and pull sd per parameter.
 
-    In:  the real (M, W, se) layout, so noise and design match production; n_sets datasets.
+    In:  the real (M, W, se) layout, so noise and design match production; n_sets datasets;
+         truth (default: the Stage 3 Lambda fixture) and truth_model = dict(n_R, n_I) that
+         generated it (default n_R = 2, n_I = 1, the fixture's model, as before: the fitted
+         model may differ from the generating one). Stage 4 passes an r~ fixture.
     Out: per parameter: mean and sd of (fit - truth)/se, fraction of fits not converged.
     """
     rng = np.random.default_rng(np.random.SeedSequence(seed))
+    tm = truth_model or dict(n_R=2, n_I=1)
     fits = []
     for _ in range(n_sets):
-        lam = synthetic_dataset(M, W, se, rng)
+        lam = synthetic_dataset(M, W, se, rng, truth=truth, **tm)
         fits.append(fit_scaling(M, W, lam, se, **model))
     ok = [f for f in fits if f["converged"]]
     out = dict(n_sets=n_sets, frac_converged=len(ok) / n_sets,
@@ -409,7 +414,7 @@ def validate_fitter(M, W, se, n_sets: int = 200, seed=(MASTER_SEED, 3, 4), **mod
     for k in ("wc", "nu", "y"):
         if k == "y" and model.get("n_I", 1) == 0:
             continue
-        z = np.array([(f[k] - SYNTH_TRUTH[k]) / f["se"][k] for f in ok])
+        z = np.array([(f[k] - truth[k]) / f["se"][k] for f in ok])
         out[k] = dict(pull_mean=float(z.mean()), pull_sd=float(z.std(ddof=1)),
                       fit_sd=float(np.std([f[k] for f in ok], ddof=1)),
                       mean_se=float(np.mean([f["se"][k] for f in ok])),
