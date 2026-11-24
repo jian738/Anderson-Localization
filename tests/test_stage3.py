@@ -97,3 +97,53 @@ def test_loglog_fit_error_is_calibrated():
         f = stage3.loglog_fit(Ms, s, np.abs(s) * rel)
         pulls.append((f["inv_nu"] - true) / f["se"])
     assert abs(np.std(pulls) - 1) < 0.12 and abs(np.mean(pulls)) < 0.2
+
+
+# ---------------------------------------------------------------- step 4: scaling fit
+
+import pytest  # noqa: E402
+
+
+def _layout():
+    M = np.repeat(np.arange(4, 13), 21).astype(float)
+    W = np.tile(np.arange(14.0, 19.001, 0.25), 9)
+    return M, W, np.full(M.size, 0.003)
+
+
+def test_fit_recovers_noiseless_truth_from_a_wrong_start():
+    M, W, se = _layout()
+    t = stage3.SYNTH_TRUTH
+    lam = stage3.synthetic_dataset(M, W, np.zeros_like(se), np.random.default_rng(0))
+    f = stage3.fit_scaling(M, W, lam, se, start=dict(wc=16.0, nu=1.2, y=-1.0, b=0.0))
+    assert f["converged"] and f["chi2"] < 1e-8
+    assert (abs(f["wc"] - t["wc"]) < 1e-4 and abs(f["nu"] - t["nu"]) < 1e-3
+            and abs(f["y"] - t["y"]) < 1e-3 and abs(f["lam_c"] - t["a"][0]) < 1e-5)
+
+
+def test_model_without_irrelevant_term_is_rejected_when_one_is_present():
+    # The fit statistic must be able to say no: this is what makes Q meaningful later.
+    M, W, se = _layout()
+    lam = stage3.synthetic_dataset(M, W, se, np.random.default_rng(1))
+    assert stage3.fit_scaling(M, W, lam, se, n_I=1)["Q"] > 0.01
+    assert stage3.fit_scaling(M, W, lam, se, n_I=0)["Q"] < 1e-3
+
+
+def test_fit_flags_a_parameter_on_its_bound():
+    # Truth outside the allowed nu range (nu = 6 > 4): the fit must report it is stuck at the
+    # bound, not hand back nu = 4 as if it were a result.
+    M, W, se = _layout()
+    truth = {**stage3.SYNTH_TRUTH, "nu": 6.0}
+    lam = stage3.synthetic_dataset(M, W, np.zeros_like(se), np.random.default_rng(2), truth=truth)
+    f = stage3.fit_scaling(M, W, lam, se)
+    assert f["on_bound"] and not f["converged"]
+
+
+@pytest.mark.slow
+def test_fitter_is_unbiased_and_bootstrap_errors_cover_on_synthetic_data():
+    M, W, se = _layout()
+    v = stage3.validate_fitter(M, W, se, n_sets=200)
+    for k in ("wc", "nu", "y"):
+        assert abs(v[k]["pull_mean"]) < 0.3          # pre-registered bias limit
+    c = stage3.validate_bootstrap_coverage(M, W, se, n_sets=60, n_boot=100)
+    for k in ("wc", "nu", "y"):
+        assert abs(c[k]["pull_mean"]) < 0.5 and 0.7 < c[k]["pull_sd"] < 1.4

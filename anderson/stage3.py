@@ -3,6 +3,7 @@
 No new simulation: every number is computed from the cached Stage 2 job files.
 Step 1: bootstrap of Lambda_M(W) over blocks.
 Step 2: crossings of Lambda_M(W) and Lambda_M'(W) with bootstrap errors.
+Step 3: slope method for 1/nu.  Steps 4-5: corrections-to-scaling fit and its validation.
 """
 import json
 import math
@@ -12,7 +13,7 @@ import numpy as np
 from . import stage2
 from .config import MASTER_SEED, results_dir
 from .jobs import load
-from .stats import block_mean_se
+from .stats import block_mean_se, chi2_q
 
 # Bootstrap stream is fixed and independent of the simulation seeds (different spawn key).
 BOOT_SEED = (MASTER_SEED, 3, 1)
@@ -299,3 +300,168 @@ def slope_study(mode: str = "full", n_boot: int = 2000) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1, default=float))
     return out
+
+
+# ---------------------------------------------------------------- step 4/5: scaling fit
+
+# Model of docs/analytics.tex Eq. (corr), Slevin-Ohtsuki form, with w = (W - W_c)/W_c
+# (sign irrelevant to the fit; positive = insulating side here):
+#   Lambda = sum_{i=0..n_I} sum_{j=0..n_R} a_ij chi_r^j M^{j/nu} (M^y)^i      (a_00 = Lambda_c)
+#   chi_r = w + b w^2   (n_N = 2 orders; b is dropped when nonlinear = False)
+# The irrelevant variable chi_i = c0 is absorbed in the a_i* (their normalisation is free).
+# Parameters: W_c, nu, [y, if n_I > 0], [b], and the a_ij, which enter LINEARLY, so for given
+# (W_c, nu, y, b) they are solved by weighted least squares (variable projection). Only the
+# nonlinear parameters are searched; this removes the correlated-linear-parameter trouble
+# that makes full nonlinear fits unstable.
+
+def _basis(M, W, wc, nu, y, b, n_R, n_I):
+    """Design matrix columns a_ij for the (M, W) points at given nonlinear parameters."""
+    w = (W - wc) / wc
+    chi = w + b * w**2
+    cols = []
+    for i in range(n_I + 1):
+        for j in range(n_R + 1):
+            cols.append(chi**j * M ** (j / nu) * M ** (y * i))
+    return np.column_stack(cols)
+
+
+def fit_scaling(M, W, lam, se, n_R=2, n_I=1, nonlinear=True, start=None):
+    """Weighted fit of the corrections-to-scaling model.
+
+    In:  M, W, lam, se: 1-D arrays of the points used; n_R relevant orders; n_I irrelevant
+         orders (0 = no irrelevant variable); nonlinear: include b; start: (wc, nu, y, b).
+    Out: dict(wc, nu, y, b, lam_c, chi2, dof, Q, converged, params), with y = nan if
+         n_I = 0 and b = 0 if nonlinear is False. lam_c is a_00.
+    Nonlinear parameters are bounded: nu in [0.5, 4], y in [-6, -0.05] (a positive or zero y
+    would make the "irrelevant" term relevant), W_c in the data range. A fit that lands on a
+    bound reports converged = False.
+    """
+    from scipy.optimize import least_squares
+    M, W, lam, se = (np.asarray(a, float) for a in (M, W, lam, se))
+    st = dict(wc=16.5, nu=1.5, y=-2.0, b=0.0)
+    if start:
+        st.update(start)
+    names = ["wc", "nu"] + (["y"] if n_I else []) + (["b"] if nonlinear else [])
+    lo = dict(wc=W.min(), nu=0.5, y=-6.0, b=-5.0)
+    hi = dict(wc=W.max(), nu=4.0, y=-0.05, b=5.0)
+
+    def unpack(p):
+        d = dict(zip(names, p))
+        return d["wc"], d["nu"], d.get("y", 0.0), d.get("b", 0.0)
+
+    def solve(p):
+        X = _basis(M, W, *unpack(p), n_R, n_I)
+        Xw, yw = X / se[:, None], lam / se
+        a = np.linalg.lstsq(Xw, yw, rcond=None)[0]
+        return a, yw - Xw @ a
+
+    r = least_squares(lambda p: solve(p)[1], [st[n] for n in names],
+                      bounds=([lo[n] for n in names], [hi[n] for n in names]), x_scale=1.0)
+    a, res = solve(r.x)
+    wc, nu, y, b = unpack(r.x)
+    dof = len(M) - len(a) - len(names)
+    chi2 = float(res @ res)
+    on_bound = any(abs(v - lo[n]) < 1e-6 * (hi[n] - lo[n]) or abs(v - hi[n]) < 1e-6 * (hi[n] - lo[n])
+                   for n, v in zip(names, r.x))
+    # Covariance of the nonlinear parameters from the Jacobian of the PROJECTED residual
+    # (it includes the response of the linear a_ij), so it is the marginal covariance.
+    try:
+        cov = np.linalg.inv(r.jac.T @ r.jac)
+    except np.linalg.LinAlgError:
+        cov = np.full((len(names),) * 2, np.nan)
+    se_nl = dict(zip(names, np.sqrt(np.clip(np.diag(cov), 0, None))))
+    return dict(wc=float(wc), nu=float(nu), y=float(y) if n_I else float("nan"), b=float(b),
+                se=se_nl, lam_c=float(a[0]), chi2=chi2, dof=int(dof),
+                Q=chi2_q(chi2, dof) if dof > 0 else float("nan"),
+                converged=bool(r.success and not on_bound), on_bound=bool(on_bound),
+                params=names, n_a=len(a))
+
+
+# Truth for the synthetic validation: coefficients of the size seen in Stage 2 (slope at M = 4
+# of -0.059/W fixes a_01 ~ -0.40, Lambda_c ~ 0.58) and literature-like exponents. This is a test
+# fixture, not a result: the validation only asks whether the fitter returns what was put in.
+SYNTH_TRUTH = dict(wc=16.5, nu=1.57, y=-2.5, b=0.1,
+                   a=[0.58, -0.40, -0.10, 0.6, -0.3, 0.0])   # a_ij order: i outer, j inner
+
+
+def synthetic_dataset(M, W, se, rng, truth=SYNTH_TRUTH, n_R=2, n_I=1):
+    """Noiseless model values at (M, W) plus Gaussian noise of the given se."""
+    X = _basis(np.asarray(M, float), np.asarray(W, float), truth["wc"], truth["nu"], truth["y"],
+               truth["b"], n_R, n_I)
+    return X @ np.array(truth["a"]) + rng.normal(0, 1, len(M)) * se
+
+
+def validate_fitter(M, W, se, n_sets: int = 200, seed=(MASTER_SEED, 3, 4), **model) -> dict:
+    """Refit synthetic data sets with known truth; report bias and pull sd per parameter.
+
+    In:  the real (M, W, se) layout, so noise and design match production; n_sets datasets.
+    Out: per parameter: mean and sd of (fit - truth)/se, fraction of fits not converged.
+    """
+    rng = np.random.default_rng(np.random.SeedSequence(seed))
+    fits = []
+    for _ in range(n_sets):
+        lam = synthetic_dataset(M, W, se, rng)
+        fits.append(fit_scaling(M, W, lam, se, **model))
+    ok = [f for f in fits if f["converged"]]
+    out = dict(n_sets=n_sets, frac_converged=len(ok) / n_sets,
+               chi2_per_dof=float(np.mean([f["chi2"] / f["dof"] for f in fits])),
+               mean_Q=float(np.mean([f["Q"] for f in fits])))
+    for k in ("wc", "nu", "y"):
+        if k == "y" and model.get("n_I", 1) == 0:
+            continue
+        z = np.array([(f[k] - SYNTH_TRUTH[k]) / f["se"][k] for f in ok])
+        out[k] = dict(pull_mean=float(z.mean()), pull_sd=float(z.std(ddof=1)),
+                      fit_sd=float(np.std([f[k] for f in ok], ddof=1)),
+                      mean_se=float(np.mean([f["se"][k] for f in ok])),
+                      mean_fit=float(np.mean([f[k] for f in ok])))
+    return out
+
+
+def fit_bootstrap(M, W, lam, se, lam_draws, n_R=2, n_I=1, nonlinear=True, start=None) -> dict:
+    """Refit every bootstrap dataset (same model, same weights) and summarise the spread.
+
+    In:  M, W, lam, se as for fit_scaling; lam_draws, shape (B, n): bootstrap Lambda sets.
+    Out: dict(fit, boot) with fit = fit_scaling on the data; boot[param] = dict(sd, lo, hi, n)
+         where lo, hi are the 16th/84th percentiles (the Hessian error is NOT used).
+         Refits start from the data fit, so the draws explore its neighbourhood. Draws that
+         end on a bound are KEPT (at the bound value) and counted in n_bound: dropping them
+         made the error of a weakly constrained y too small (synthetic test: pull sd 1.4
+         instead of 1, with up to 21 % of draws dropped), because the flat direction is
+         exactly where fits run to the bound.
+    """
+    fit = fit_scaling(M, W, lam, se, n_R, n_I, nonlinear, start)
+    st = {k: fit[k] for k in ("wc", "nu", "y", "b") if fit[k] == fit[k]}
+    refits = [fit_scaling(M, W, d, se, n_R, n_I, nonlinear, st) for d in lam_draws]
+    boot = {}
+    for k in fit["params"]:
+        v = np.array([f[k] for f in refits])
+        boot[k] = dict(sd=float(v.std(ddof=1)), lo=float(np.percentile(v, 16)),
+                       hi=float(np.percentile(v, 84)), n=int(v.size))
+    boot["n_bound"] = int(sum(f["on_bound"] for f in refits))
+    return dict(fit=fit, boot=boot)
+
+
+def validate_bootstrap_coverage(M, W, se, n_sets: int = 150, n_boot: int = 200,
+                                seed=(MASTER_SEED, 3, 5), **model) -> dict:
+    """Do bootstrap errors cover the truth at the stated rate on synthetic data?
+
+    Each synthetic dataset gets bootstrap draws = its own values + Gaussian noise of the
+    same se (the Gaussian counterpart of the block bootstrap, whose draws are the data
+    resampled). Out: per parameter, pull sd and the fraction of datasets whose 68 %
+    percentile interval contains the truth (expected 0.68).
+    """
+    rng = np.random.default_rng(np.random.SeedSequence(seed))
+    z = {k: [] for k in ("wc", "nu", "y")}
+    cover = {k: [] for k in z}
+    for _ in range(n_sets):
+        lam = synthetic_dataset(M, W, se, rng)
+        d = lam[None] + rng.normal(0, 1, size=(n_boot, len(M))) * se[None]
+        r = fit_bootstrap(M, W, lam, se, d, **model)
+        for k in z:
+            if k not in r["boot"]:
+                continue
+            b, t = r["boot"][k], SYNTH_TRUTH[k]
+            z[k].append((r["fit"][k] - t) / b["sd"])
+            cover[k].append(b["lo"] <= t <= b["hi"])
+    return {k: dict(pull_mean=float(np.mean(v)), pull_sd=float(np.std(v, ddof=1)),
+                    coverage68=float(np.mean(cover[k])), n=len(v)) for k, v in z.items() if v}
