@@ -1,5 +1,31 @@
 # Changelog
 
+## v3: Stage 3, crossings, slope and scaling fit (2026-11-23, branch stage-3)
+
+Report: `docs/results/stage-3.md`. Figures: `docs/results/stage-3-figures/` (F5-F7, S4). No new simulation.
+
+### Results
+- Slope method: 1/nu = 0.644 +- 0.011 (nu = 1.55 +- 0.03), Q = 0.33. nu = 1 rejected in all 11 variants
+  (z = -13 to -43). Moving W* by about 0.3 moves 1/nu by 0.03 (3 sigma): the realistic error is larger.
+- Crossings drift: W_x 16.329 +- 0.034 (pair 4-8) to 16.491 +- 0.029 (6-12), difference z = 3.5.
+  Median over 36 pairs: W_x = 16.465, Lambda_x = 0.584.
+- Scaling fit, pre-registered n_R = 2: chi2 = 263/179, rejected. n_R = 3 (Q = 0.67): W_c = 16.68 +- 0.18,
+  nu = 1.58 +- 0.17, y = -1.14 +- 1.03 (unconstrained), Lambda_c = 0.554.
+- Stability table: parameters move with the smallest M and with the window; 4 of 9 rows have > 25 % of
+  bootstrap refits on a bound. The pre-stated M = 14 trigger (y unconstrained) fires; not run.
+
+### Added
+- `anderson/stage3.py` (bootstrap, local-fit crossings, slope method, variable-projection scaling fit,
+  model selection, collapse), Stage 3 figures in `plots.py`, `stage3` CLI subcommand (full mode only).
+- 11 tests + 1 slow synthetic-validation test (200 sets, bias and bootstrap coverage).
+
+### Changed
+- Model rule: smallest n_R with Q >= 0.05 (the plan's n_R = 2 is rejected).
+- Bootstrap errors for the fit, since Hessian errors were too small on synthetic data (pull sd 1.2 / 1.7).
+
+### Fixed
+- Bootstrap dropped refits on a bound, understating the y error; kept now. Selection test fixture corrected.
+
 ## v2: Stage 2, 3D bars (2026-11-23, branch stage-2)
 
 Report: `docs/results/stage-2.md`. Figures: `docs/results/stage-2-figures/` (F4, S2, S3).
