@@ -371,7 +371,7 @@ def fit_scaling(M, W, lam, se, n_R=2, n_I=1, nonlinear=True, start=None):
         cov = np.full((len(names),) * 2, np.nan)
     se_nl = dict(zip(names, np.sqrt(np.clip(np.diag(cov), 0, None))))
     return dict(wc=float(wc), nu=float(nu), y=float(y) if n_I else float("nan"), b=float(b),
-                se=se_nl, lam_c=float(a[0]), chi2=chi2, dof=int(dof),
+                se=se_nl, lam_c=float(a[0]), a=a.tolist(), chi2=chi2, dof=int(dof),
                 Q=chi2_q(chi2, dof) if dof > 0 else float("nan"),
                 converged=bool(r.success and not on_bound), on_bound=bool(on_bound),
                 params=names, n_a=len(a))
@@ -536,3 +536,54 @@ def scaling_study(mode: str = "full", n_boot: int = 500) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1, default=float))
     return out
+
+
+def collapse_data(M, W, lam, se, fit: dict, n_R: int, n_I: int = 1) -> dict:
+    """Points of the data collapse for a fitted model.
+
+    Out: x = chi_r M^(1/nu); y = Lambda minus the irrelevant (i >= 1) terms; the master
+    curve sum_j a_0j x^j on a grid; and the residuals (y - master)/se. If the model is right
+    the points of all M fall on the master curve.
+    """
+    M, W, lam, se = (np.asarray(v, float) for v in (M, W, lam, se))
+    w = (W - fit["wc"]) / fit["wc"]
+    chi = w + fit["b"] * w**2
+    x = chi * M ** (1 / fit["nu"])
+    X = _basis(M, W, fit["wc"], fit["nu"], fit["y"] if n_I else 0.0, fit["b"], n_R, n_I)
+    a = np.asarray(fit["a"])
+    y = lam - X[:, n_R + 1:] @ a[n_R + 1:]
+    master = lambda xx: sum(a[j] * xx**j for j in range(n_R + 1))
+    xs = np.linspace(x.min(), x.max(), 200)
+    return dict(M=M.tolist(), W=W.tolist(), x=x.tolist(), y=y.tolist(), se=se.tolist(),
+                x_master=xs.tolist(), y_master=master(xs).tolist(),
+                resid=((y - master(x)) / se).tolist())
+
+
+def analyze(mode: str = "full", n_boot: int = 500) -> dict:
+    """Run every Stage 3 analysis from the Stage 2 cache and write results/{mode}/stage3/.
+
+    Out: dict(crossings, slope, scaling, collapse). Bootstrap sizes: 2000 draws for
+    crossings and slopes (cheap, linear), n_boot for the refitted scaling model.
+    """
+    cr = crossings(mode)
+    sl = slope_study(mode)
+    sc = scaling_study(mode, n_boot)
+    keys, draws, ana, col, Ms, Ws = _setup(mode, 10)
+    M = np.array([k[0] for k in keys], float)
+    W = np.array([k[1] for k in keys], float)
+    main = sc["table"]["all data (M 4-12, W 14-19)"]
+    cd = None
+    if main["chosen"]:
+        cd = collapse_data(M, W, ana[:, 0], ana[:, 1], main["result"]["fit"], main["chosen"])
+    res = dict(mode=mode, crossings=cr, slope=sl, scaling=sc, collapse=cd)
+    path = results_dir(mode) / "stage3" / "analysis.json"
+    path.write_text(json.dumps(res, default=float))
+    return res
+
+
+def load_analysis(mode: str = "full") -> dict:
+    """Read the analysis written by analyze(); raises if it has not been run."""
+    path = results_dir(mode) / "stage3" / "analysis.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing: run `python -m anderson.run stage3` first")
+    return json.loads(path.read_text())

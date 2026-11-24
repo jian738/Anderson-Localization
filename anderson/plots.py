@@ -291,3 +291,126 @@ def stage2_figures(res: dict, mode: str) -> None:
     for name, f in (("F4_Lambda_vs_W", f4_lambda_vs_W), ("S2_error_model", s2_error_model),
                     ("S3_Lambda_vs_M", s3_lambda_vs_M)):
         _save(f(res), name, out)
+
+
+# ---------------------------------------------------------------- Stage 3
+
+def f5_crossings(res: dict):
+    """F5: crossings W_x and Lambda_x of every size pair, by gap in M (3 series), with errors."""
+    pairs = res["crossings"]["pairs"]
+    from .benchmarks import SLEVIN_OHTSUKI_1999 as so
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8))
+    for ax, (key, err, lab, ref) in zip(axes, (("W_x", "W_se", r"crossing $W_x$", so["W_c"]),
+                                               ("Lambda_x", "L_se", r"crossing $\Lambda_x$", so["Lambda_c"]))):
+        for i, gap in enumerate((1, 2, 4)):
+            ps = [p for p in pairs if p["M2"] - p["M"] == gap]
+            ax.errorbar([p["M"] + 0.12 * (i - 1) for p in ps], [p[key] for p in ps], [p[err] for p in ps],
+                        label=f"M' = M + {gap}", lw=1.2, ms=6, **_series(i))
+        ax.axhline(ref, color=INK2, ls=":", lw=1.2, zorder=0)
+        ax.set(xlabel="smaller size M of the pair", ylabel=lab)
+    axes[0].set_ylim(15.8, 17.1)
+    axes[1].set_ylim(0.52, 0.64)
+    axes[0].legend(loc="lower right", fontsize=11)
+    axes[0].text(4.0, 17.0, "dotted: Slevin–Ohtsuki 1999 (comparison only)", color=INK2, fontsize=10, va="top")
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
+    fig.tight_layout()
+    return fig
+
+
+def f6_slope(res: dict):
+    """F6: |dLambda/dW| vs M at W* (log-log) with the fit, and 1/nu across the stability rows."""
+    t = res["slope"]["table"]
+    b = t["base (M 4-12)"]
+    M, s, se = np.array(b["M"], float), -np.array(b["slope"]), np.array(b["slope_se"])
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8))
+    ax = axes[0]
+    ax.errorbar(M, s, se, ls="none", **_series(0), label="data")
+    inv = b["fit"]["inv_nu"]
+    a = np.exp(np.mean(np.log(s) - inv * np.log(M)))
+    xs = np.linspace(3.6, 13, 50)
+    ax.plot(xs, a * xs**inv, color=SERIES[0], lw=1.6, label=rf"fit: $1/\nu$ = {inv:.3f} ± {b['fit']['se']:.3f}")
+    m8 = float(np.exp(np.mean(np.log(s))))
+    ax.plot(xs, m8 * (xs / np.exp(np.mean(np.log(M)))) ** 1.0, **PRED)
+    ax.text(9.0, 0.076, r"$\nu$ = 1 (one loop)", color=INK2, fontsize=11)
+    ax.set(xscale="log", yscale="log", xlabel="bar width M",
+           ylabel=r"$|\partial\Lambda_M/\partial W|$ at $W^*$")
+    ax.set_xticks([4, 6, 8, 12]); ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax.set_yticks([0.06, 0.08, 0.1, 0.12]); ax.get_yaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax.minorticks_off()
+    ax.legend(loc="upper left", fontsize=11)
+    ax2 = axes[1]
+    names = list(t)
+    y = np.arange(len(names))[::-1]
+    vals = [t[n]["fit"]["inv_nu"] for n in names]; errs = [t[n]["fit"]["se"] for n in names]
+    ax2.errorbar(vals, y, xerr=errs, ls="none", **_series(0))
+    ax2.axvline(1 / 1.57, **PRED); ax2.axvline(1.0, **PRED)
+    ax2.text(1 / 1.57 + 0.005, y[0] + 0.6, r"$\nu$ = 1.57", color=INK2, fontsize=10)
+    ax2.set_yticks(y); ax2.set_yticklabels(names, fontsize=10)
+    ax2.set(xlabel=r"$1/\nu$ from the slope fit", xlim=(0.55, 1.05))
+    ax2.text(0.995, y[0] + 0.6, r"$\nu$ = 1", color=INK2, fontsize=10, ha="right")
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
+    fig.tight_layout()
+    return fig
+
+
+def f7_collapse(res: dict):
+    """F7: data collapse with the chosen scaling model; points coloured by M, master curve grey."""
+    c = res["collapse"]
+    sc = res["scaling"]["table"]["all data (M 4-12, W 14-19)"]
+    f = sc["result"]["fit"]
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8), gridspec_kw=dict(width_ratios=[1.5, 1]))
+    Ms = np.array(c["M"])
+    ax = axes[0]
+    for M in sorted(set(Ms)):
+        m = Ms == M
+        ax.plot(np.array(c["x"])[m], np.array(c["y"])[m], ls="none", marker="o", ms=4.5,
+                color=ORDINAL_BLUE[int(M)], mec=SURFACE, mew=0.4, label=f"M = {int(M)}")
+    ax.plot(c["x_master"], c["y_master"], color=INK2, lw=1.4, zorder=1)
+    ax.set(xlabel=r"$\chi_r\,M^{1/\nu}$", ylabel=r"$\Lambda_M$ minus irrelevant terms")
+    ax.legend(ncol=3, fontsize=9, loc="upper right")
+    ax.text(0.03, 0.05, rf"$W_c$ = {f['wc']:.2f},  $\nu$ = {f['nu']:.2f},  $n_R$ = {sc['chosen']}",
+            transform=ax.transAxes, color=INK2, fontsize=11)
+    ax2 = axes[1]
+    ax2.hist(c["resid"], bins=np.linspace(-4, 4, 33), color=SERIES[0], edgecolor=SURFACE)
+    g = np.linspace(-4, 4, 100)
+    ax2.plot(g, len(c["resid"]) * 0.25 * np.exp(-g**2 / 2) / np.sqrt(2 * np.pi), **PRED)
+    ax2.set(xlabel="residual (data − master) / SE", ylabel="points")
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
+    fig.tight_layout()
+    return fig
+
+
+def s4_stability(res: dict):
+    """S4: W_c and nu (chosen model) in every stability row; rows where > 25 % of the
+    bootstrap refits end on a bound are drawn hollow (the parameters are not constrained)."""
+    t = res["scaling"]["table"]
+    names = [n for n in t if t[n]["chosen"]]
+    y = np.arange(len(names))[::-1]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5.2), sharey=True)
+    from .benchmarks import SLEVIN_OHTSUKI_1999 as so
+    for ax, (k, lab, ref) in zip(axes, (("wc", r"$W_c$", so["W_c"]), ("nu", r"$\nu$", so["nu"]),
+                                        ("y", r"$y$", None))):
+        for yi, n in zip(y, names):
+            r = t[n]["result"]
+            if k not in r["boot"]:
+                continue
+            bad = r["boot"]["n_bound"] / res["scaling"]["n_boot"] > 0.25
+            ax.errorbar(r["fit"][k], yi, xerr=r["boot"][k]["sd"], ls="none", marker="o",
+                        color=SERIES[0] if not bad else INK2, mfc=SURFACE if bad else SERIES[0], mew=1.4)
+        if ref:
+            ax.axvline(ref, color=INK2, ls=":", lw=1.2, zorder=0)
+        ax.set(xlabel=lab)
+    axes[0].set_yticks(y)
+    axes[0].set_yticklabels([f"{n}  (n_R={t[n]['chosen']})" for n in names], fontsize=10)
+    axes[1].set_xlim(0.4, 3.6); axes[0].set_xlim(15.8, 17.8)
+    fig.tight_layout()
+    return fig
+
+
+def stage3_figures(res: dict, mode: str) -> None:
+    """Write F5-F7, S4 (full: docs/results/stage-3-figures; quick: figures/quick)."""
+    apply_style()
+    out = DOCS_RESULTS_DIR / "stage-3-figures" if mode == "full" else FIGURES_DIR / "quick"
+    for name, f in (("F5_crossings", f5_crossings), ("F6_slope", f6_slope),
+                    ("F7_collapse", f7_collapse), ("S4_stability", s4_stability)):
+        _save(f(res), name, out)
