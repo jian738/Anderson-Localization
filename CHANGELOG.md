@@ -1,5 +1,37 @@
 # Changelog
 
+## v2: Stage 2, 3D bars (2026-11-23, branch stage-2)
+
+Report: `docs/results/stage-2.md`. Figures: `docs/results/stage-2-figures/` (F4, S2, S3).
+
+### Results
+- Lambda_M(W) for M = 4-12, W = 14-19 (step 0.25), E = 0: 189 points at 0.25-0.31 % each,
+  756 jobs, 1897 s wall / 4.21 core-h (projected 1893 s).
+- All 36 size pairs cross inside the window (rough crossings W = 16.03-16.74, median 16.48;
+  Lambda = 0.557-0.620, median 0.584). Crossings drift with M (pair 4-8: 16.36, 6-12: 16.56).
+- Lambda_M increases with M at W = 14 (z = +6.5 to +9.2) and decreases at W = 19 (z = -4.9 to -10.7).
+  Brief test 4: same signs at W = 8 and 24, |z| >= 6.5.
+- Error model: replica chi2 = 576.9 / 567 (Q = 0.38); pulls sd 1.007; blocking ratios 1.00 +- 0.006.
+- No significant odd/even effect (z = -1.8).
+
+### Added
+- `anderson/bar3d.py` (kernel: stencil, QR, blocks, bit-exact save/restore), `stage2.py` (grid,
+  per-point estimator, acceptance rules), Stage 2 figures in `plots.py`, `stage2` CLI subcommand.
+- 30 tests: 19 kernel known-answer tests, 7 pipeline/analysis tests, 4 slow production-gating tests
+  (`pytest -m slow`).
+
+### Changed
+- QR interval n_qr = 5 (plan expected 10): the plan's 1e-8 rule rejects 10 at M = 12, W = 16.5.
+- Default start frame is a fixed Gaussian frame, not the identity (bug below).
+- `run.py`: one `run_stage` path for every stage; `figures` regenerates all stages from cache.
+
+### Fixed
+- Identity start frame misordered clean-bar exponents at M = 5, 6; regression test compares columns.
+
+### Verified
+- Removing one cache file and rerunning regenerates exactly that job, bit-identically.
+- 24 M = 12 jobs accidentally recomputed from scratch were bit-identical to the originals.
+
 ## v1: Stage 1, 1D transfer matrix (2026-11-23, branch stage-1)
 
 Report: `docs/results/stage-1.md`. Figures: `docs/results/stage-1-figures/` (F1-F3, S1).

@@ -9,7 +9,7 @@ scaling, level-spacing ratios).
 |---|---|---|
 | 0 | Scaffold: seeds, cache, block statistics | done |
 | 1 | 1D transfer matrix | done (v1): `docs/results/stage-1.md` |
-| 2 | 3D bars, Λ_M | — |
+| 2 | 3D bars, Λ_M | done (v2): `docs/results/stage-2.md` |
 | 3 | Crossings, slopes, FSS collapse | — |
 | 4 | Level-spacing ratio on cubes | — |
 
@@ -21,13 +21,15 @@ cached result records the versions it ran with.
 ```bash
 python -m anderson.run stage1 --quick   # smoke test, ~2 s
 python -m anderson.run stage1           # full, ~45 s on 8 workers
-python -m anderson.run figures          # regenerate figures from cache only
+python -m anderson.run stage2 --quick   # smoke test, ~2 s
+python -m anderson.run stage2           # full, ~32 min on 8 workers (4.2 core-h)
+python -m anderson.run figures          # regenerate all figures from cache only
 ```
 
 ## Tests
 ```bash
-python -m pytest            # fast tests (default)
-python -m pytest -m slow    # acceptance tests against analytical predictions
+python -m pytest            # fast tests (default, ~12 s)
+python -m pytest -m slow    # production-gating checks for the bar kernel (~80 s)
 ```
 
 ## Layout
