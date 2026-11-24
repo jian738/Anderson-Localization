@@ -11,6 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import matplotlib.ticker  # noqa: E402
+import matplotlib.transforms  # noqa: E402
 import numpy as np  # noqa: E402
 
 from . import transfer1d as t1  # noqa: E402
@@ -218,10 +219,13 @@ def f4_lambda_vs_W(res: dict):
         ax.set(xlabel="disorder W  (units of t)")
         ax.legend(loc="upper right", fontsize=11)
         _panel_label(ax, f"{'ab'[facets.index((name, sizes))]}   {name} M")
-    axes[0][0].set_ylabel("Λ_M = ξ_M / M")
-    axes[0][0].text(so["W_c"] + 0.08, axes[0][0].get_ylim()[0] + 0.02,
-                    f"Slevin–Ohtsuki 1999\nW_c = {so['W_c']}, Λ_c = {so['Lambda_c']}",
-                    color=INK2, fontsize=10, va="bottom")
+    axes[0][0].set_ylabel(r"$\Lambda_M = \xi_M\,/\,M$")
+    # Right of the crossing, under the legend and above the curves (no data there).
+    axes[0][0].text(so["W_c"] + 0.08, 0.52, "Slevin–Ohtsuki 1999\n(comparison only)\n"
+                    rf"$W_c$ = {so['W_c']},  $\Lambda_c$ = {so['Lambda_c']}",
+                    transform=matplotlib.transforms.blended_transform_factory(
+                        axes[0][0].transData, axes[0][0].transAxes),
+                    color=INK2, fontsize=10, va="top")
     fig.tight_layout()
     return fig
 
@@ -237,7 +241,7 @@ def s2_error_model(res: dict):
            edgecolor=SURFACE, lw=1.0, label=f"{pulls.size} replica pulls")
     x = np.linspace(-4, 4, 200)
     a.plot(x, np.exp(-x**2 / 2) / np.sqrt(2 * np.pi), **PRED, label="N(0, 1)")
-    a.set(xlabel="pull  (γ_r − γ_others) / σ", ylabel="density")
+    a.set(xlabel=r"pull  $(\gamma_r - \gamma_{\mathrm{others}})\,/\,\sigma$", ylabel="density")
     a.text(0.02, 0.95, f"χ² = {err['chi2']:.0f} / {err['dof']} dof,  Q = {err['Q']:.2f}\n"
            f"pull sd = {err['pull_sd']:.3f}", transform=a.transAxes, va="top", color=INK, fontsize=11)
     a.legend(loc="upper right", fontsize=11)
@@ -254,7 +258,7 @@ def s2_error_model(res: dict):
                    label=f"M = {M}", lw=1.4, **_series(i))
     b.axhline(1.0, **PRED)
     b.set(xscale="log", xlabel=f"blocks merged  (block = {res['block_steps']} steps)",
-          ylabel="SE(merged) / SE(single block)", ylim=(0.8, 1.2))
+          ylabel="SE(merged) / SE(single block)")
     b.set_xticks([1, 2, 4, 8], labels=["1", "2", "4", "8"])
     b.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     b.legend(loc="upper left", fontsize=11)
@@ -273,7 +277,7 @@ def s3_lambda_vs_M(res: dict):
         rs = sorted((r for r in rows if r["W"] == W), key=lambda r: r["M"])
         ax.errorbar([r["M"] for r in rs], [r["Lambda"] for r in rs], [r["Lambda_se"] for r in rs],
                     lw=1.4, label=f"W = {W}", **_series(i))
-    ax.set(xlabel="bar width M", ylabel="Λ_M = ξ_M / M")
+    ax.set(xlabel="bar width M", ylabel=r"$\Lambda_M = \xi_M\,/\,M$")
     ax.set_xticks(res["grid"]["M"])
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
     fig.tight_layout()
