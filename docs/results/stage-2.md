@@ -143,10 +143,10 @@ Slow tests (`python -m pytest -m slow`): 4 passed in 79 s. Fast tests: 68 passed
 ## 5. Method improvements
 1. **Larger M before more precision.**
    - The crossing drift (16.36 → 16.56) suggests the fit will be limited by the size range.
-   - These costs are estimates; M ≥ 14 has not been profiled. They extrapolate the measured
-     M^3.2 time per step and c = 0.925:
-     - M = 14: about 2.6 core-h (≈ 20 min wall);
-     - M = 16: about 4.6 core-h.
+   - Costs were first extrapolated from M^3.2 (M = 14: 2.6 core-h; M = 16: 4.6 core-h). **Corrected
+     after a measured pilot (Nov 24): M = 14 is 2.9-3.9 core-h (22-30 min wall); M = 16 is about
+     8.6 core-h, because the time per step is not a power law past M = 12.** See
+     `docs/results/stage-3-m14-cost.md`.
    - Slevin and Ohtsuki used M up to 14.
 2. **0.1% precision would cost about 34 more core-h (≈ 4.2 h wall).** The 0.3% runs could be
    resumed, since their saved states are bit-exact. That needs a small `resume_from` hook in

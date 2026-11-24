@@ -120,11 +120,10 @@ fires on y alone. I have not run M = 14.
 4. Block bootstrap treats points as independent. This holds here (independent jobs).
 
 ## 6. Suggested order of work
-1. Decide on M = 14 (and 16). Rough cost, **extrapolated, not measured**: step time scales about
-   M^3.5 from the M = 9-12 timings, so M = 14 is about 530 µs/step at 8 workers; with 0.3 %
-   per point that is about 3 core-h (about 25 min on 8 workers) for 21 W × 4 replicas.
-   Per the plan I will not run it without your OK. The gain is a lever arm of 14/4, not 12/4,
-   and may not fix y.
+1. Decide on M = 14 (and 16). **Measured** (`docs/results/stage-3-m14-cost.md`): M = 14 on the full grid costs
+   2.9-3.9 core-h (22-30 min on 8 workers); M = 16 about 8.6 core-h. The earlier extrapolation in this
+   report (about 3 core-h, M^3.5) happened to be close for M = 14. Per the plan I will not run it without your OK.
+   The gain is a lever arm of 14/4, not 12/4, and may not fix y: test that on synthetic data first.
 2. Alternative to M = 14: more statistics in W = 16-17.5 only, if the y problem is
    noise, not size range. The single test: does y's interval shrink when the errors halve (synthetic check first)?
 3. Stage 4 (level ratios) is independent.
