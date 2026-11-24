@@ -65,3 +65,35 @@ def test_no_root_in_window_gives_nan_not_a_wrong_number():
     r = stage3.crossing_with_errors(Ws, (la, la + 0.3), (se, se), la[None], la[None] + 0.3,
                                     16.5, npts=9, deg=2)
     assert np.isnan(r["W_x"]) and np.all(np.isnan(r["W_draws"]))
+
+
+# ---------------------------------------------------------------- step 3: slope method
+
+def test_slope_recovers_known_power_law_exponent():
+    # Lambda_M = lc + a (wc - W) M^(1/nu) exactly: slope = -a M^(1/nu).
+    Ws = np.arange(14.0, 19.001, 0.25)
+    Ms = np.arange(4, 13)
+    nu, wc = 1.57, 16.46
+    se = np.full_like(Ws, 0.002)
+    rng = np.random.default_rng(5)
+    s0, sd = [], []
+    for M in Ms:
+        lam = 0.58 + 0.05 * (wc - Ws) * M ** (1 / nu)
+        d = lam + rng.normal(0, 0.002, size=(400, Ws.size))
+        v, dd = stage3.slope_draws(Ws, (lam, se, d), wc, 9, 2)
+        assert abs(v + 0.05 * M ** (1 / nu)) < 1e-9
+        s0.append(v); sd.append(dd.std(ddof=1))
+    f = stage3.loglog_fit(Ms, s0, sd)
+    assert abs(f["inv_nu"] - 1 / nu) < 1e-9 and f["se"] > 0
+
+
+def test_loglog_fit_error_is_calibrated():
+    # Pulls of the fitted 1/nu on noisy synthetic slopes have sd ~ 1.
+    rng = np.random.default_rng(6)
+    Ms = np.arange(4, 13); true = 1 / 1.57; rel = 0.03
+    pulls = []
+    for _ in range(400):
+        s = -0.05 * Ms**true * (1 + rng.normal(0, rel, Ms.size))
+        f = stage3.loglog_fit(Ms, s, np.abs(s) * rel)
+        pulls.append((f["inv_nu"] - true) / f["se"])
+    assert abs(np.std(pulls) - 1) < 0.12 and abs(np.mean(pulls)) < 0.2

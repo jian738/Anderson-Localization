@@ -76,6 +76,21 @@ def check_bootstrap(mode: str = "full", n_boot: int = 2000) -> dict:
                 noise_of_ratio=float(1 / np.sqrt(2 * (n_boot - 1))))
 
 
+def _setup(mode: str, n_boot: int):
+    """Shared start of every Stage 3 analysis: bootstrap draws and data values on the grid.
+
+    Out: keys (sorted (M, W)), draws (n_boot, n_points), ana (n_points, 2) = Lambda and
+    its Stage 2 SE, col {key: column}, Ms (sizes), Ws (grid, ndarray).
+    """
+    rates = point_rates(mode)
+    keys, draws = bootstrap_lambda(rates, n_boot)
+    ana = analytic_lambda(rates, keys)
+    col = {k: i for i, k in enumerate(keys)}
+    Ms = sorted({M for M, _ in keys})
+    Ws = np.array(sorted({W for _, W in keys}))
+    return keys, draws, ana, col, Ms, Ws
+
+
 # ---------------------------------------------------------------- step 2: crossings
 
 # Window choices fixed before looking at the errors. Base: quadratic on 9 grid points
@@ -143,12 +158,7 @@ def crossings(mode: str = "full", n_boot: int = 2000) -> dict:
     failed draws, shift of each variant and of the Stage 2 rough value in units of the
     base SE) and the drift statistic. Writes results/{mode}/stage3/crossings.json.
     """
-    rates = point_rates(mode)
-    keys, draws = bootstrap_lambda(rates, n_boot)
-    ana = analytic_lambda(rates, keys)
-    col = {k: i for i, k in enumerate(keys)}
-    Ms = sorted({M for M, _ in keys})
-    Ws = np.array(sorted({W for _, W in keys}))
+    keys, draws, ana, col, Ms, Ws = _setup(mode, n_boot)
     rows = [{"M": M, "W": W, "Lambda": ana[col[(M, W)], 0], "Lambda_se": ana[col[(M, W)], 1]}
             for M, W in keys]
     rough = {(c["M"], c["M2"]): c for c in stage2.rough_crossings(rows, Ms, list(Ws))}
@@ -198,6 +208,94 @@ def crossings(mode: str = "full", n_boot: int = 2000) -> dict:
                max_abs_rough_shift_z=float(max(abs(p["rough_shift_z"]) for p in pairs)),
                drift=drift((4, 8), (6, 12)), drift_mid=drift((4, 8), (5, 10)))
     path = results_dir(mode) / "stage3" / "crossings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=1, default=float))
+    return out
+
+
+# ---------------------------------------------------------------- step 3: slope method
+
+# Fixed before looking at the slopes: evaluate every curve's slope at one common W*,
+# the median crossing from step 2 (16.465, rounded). Using the same W* for all M is what
+# makes ln|slope| vs ln M a straight line of slope 1/nu; W* is NOT taken from the
+# literature. Stability rows move it to 16.20 and 16.76 (SLOPE_WSTAR_VARIANTS).
+SLOPE_WSTAR = 16.46
+SLOPE_WSTAR_VARIANTS = (16.20, 16.46, 16.76)
+NU_ONE_LOOP, NU_BENCHMARK = 1.0, 1.57   # the two hypotheses of the doc's slope test
+
+
+def slope_draws(Ws, curves, w_star: float, npts: int, deg: int):
+    """dLambda/dW at w_star from a local weighted polynomial, data and bootstrap draws.
+
+    In:  Ws grid; curves = (lam, se, draws) on the grid; w_star; window npts, degree deg.
+    Out: (slope from the data, slopes from the draws, shape (B,)).
+    """
+    lam, se, draws = curves
+    idx = _window_index(Ws, w_star, npts)
+    H = _poly_operator(Ws[idx] - w_star, se[idx], deg)
+    return float((H @ lam[idx])[1]), (draws[:, idx] @ H.T)[:, 1]
+
+
+def loglog_fit(Ms, s0, sd):
+    """Weighted line ln|slope| = a + (1/nu) ln M. Out: dict(inv_nu, se, chi2, dof, Q).
+    Errors on ln|slope| are sd/|slope| from the bootstrap; sizes are independent jobs."""
+    from .stats import weighted_linear_fit
+    Ms, s0, sd = np.asarray(Ms, float), np.asarray(s0, float), np.asarray(sd, float)
+    f = weighted_linear_fit(np.column_stack([np.ones_like(Ms), np.log(Ms)]),
+                            np.log(np.abs(s0)), sd / np.abs(s0))
+    return dict(inv_nu=float(f["coef"][1]), se=float(np.sqrt(f["cov"][1, 1])),
+                chi2=f["chi2"], dof=f["dof"], Q=f["Q"])
+
+
+def slope_exponent(mode: str = "full", n_boot: int = 2000, w_star: float = SLOPE_WSTAR,
+                   npts: int = BASE_WINDOW["npts"], deg: int = BASE_WINDOW["deg"],
+                   Ms_use=None) -> dict:
+    """Slope of Lambda_M(W) at w_star for each M, and the exponent 1/nu from the log-log fit.
+
+    Out: dict(M, slope, slope_se, fit, nu, nu_se, z_one_loop, z_benchmark, boot_sd_inv_nu).
+    """
+    keys, draws, ana, col, Ms, Ws = _setup(mode, n_boot)
+    use = [M for M in Ms if Ms_use is None or M in Ms_use]
+    s0, sd, sdraw = [], [], []
+    for M in use:
+        c = [col[(M, W)] for W in Ws]
+        v, d = slope_draws(Ws, (ana[c, 0], ana[c, 1], draws[:, c]), w_star, npts, deg)
+        s0.append(v); sd.append(float(d.std(ddof=1))); sdraw.append(d)
+    s0, sd = np.array(s0), np.array(sd)
+    fit = loglog_fit(use, s0, sd)
+    # Refit every bootstrap dataset with the same weights: an error that does not rely on
+    # the linearised cov; also catches slopes whose sign flips in some draws.
+    sdraw = np.array(sdraw)                               # (n_M, B)
+    ok = np.all(sdraw < 0, axis=0)
+    lnM = np.log(np.array(use, float))
+    X = np.column_stack([np.ones_like(lnM), lnM]); w = (np.abs(s0) / sd) ** 2
+    A = np.linalg.inv(X.T @ (X * w[:, None])) @ (X * w[:, None]).T
+    inv_nu_d = (A @ np.log(np.abs(sdraw[:, ok])))[1]
+    inv, se = fit["inv_nu"], fit["se"]
+    nu = 1 / inv
+    return dict(w_star=w_star, npts=npts, deg=deg, M=use, slope=s0.tolist(), slope_se=sd.tolist(),
+                slope_all_negative=bool(np.all(s0 < 0)), frac_draws_ok=float(ok.mean()),
+                fit=fit, boot_sd_inv_nu=float(inv_nu_d.std(ddof=1)),
+                nu=nu, nu_se=nu**2 * se,
+                z_one_loop=(inv - 1 / NU_ONE_LOOP) / se, z_benchmark=(inv - 1 / NU_BENCHMARK) / se)
+
+
+def slope_study(mode: str = "full", n_boot: int = 2000) -> dict:
+    """Slope-method result plus its stability table. Writes results/{mode}/stage3/slope.json."""
+    Ms_all = list(range(4, 13))
+    variants = {"base (M 4-12)": dict()}
+    for m0 in (5, 6, 7):
+        variants[f"M >= {m0}"] = dict(Ms_use=[M for M in Ms_all if M >= m0])
+    variants["even M only"] = dict(Ms_use=[M for M in Ms_all if M % 2 == 0])
+    variants["odd M only"] = dict(Ms_use=[M for M in Ms_all if M % 2 == 1])
+    for ws in SLOPE_WSTAR_VARIANTS:
+        if ws != SLOPE_WSTAR:
+            variants[f"W* = {ws}"] = dict(w_star=ws)
+    for name, cfg in VARIANTS.items():
+        variants[f"window {name}"] = dict(**cfg)
+    table = {n: slope_exponent(mode, n_boot, **c) for n, c in variants.items()}
+    out = dict(mode=mode, n_boot=n_boot, table=table)
+    path = results_dir(mode) / "stage3" / "slope.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1, default=float))
     return out
