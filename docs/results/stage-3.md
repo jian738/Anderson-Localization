@@ -52,7 +52,7 @@ slopes, 500 refits for the scaling model). Seeds are fixed.
   | all data (3) | 16.68 ± 0.18 | 1.58 ± 0.17 | −1.14 ± 1.03 | 34 |
   | M ≥ 5 (3) † | 16.97 ± 0.21 | 2.05 ± 0.36 | −0.13 | 243 |
   | M ≥ 6 (3) | 16.66 ± 0.18 | 1.60 ± 0.23 | −2.5 ± 2.1 | 123 |
-  | M ≥ 7 (3) | 16.87 ± 0.48 | 1.30 ± 0.35 | −0.34 | 153 |
+  | M ≥ 7 (3) † | 16.87 ± 0.48 | 1.30 ± 0.35 | −0.34 | 153 |
   | even M only (3) | 16.68 ± 0.16 | 1.53 ± 0.15 | −0.95 ± 1.2 | 38 |
   | odd M only (3) † | 16.92 ± 0.31 | 2.00 ± 0.51 | −0.36 | 196 |
   | W 15–18 (2) † | 17.30 ± 0.29 | 2.92 ± 0.63 | −0.05 | 292 |
@@ -63,8 +63,8 @@ slopes, 500 refits for the scaling model). Seeds are fixed.
   `scaling.json`.)
 
 **Pre-stated trigger for M = 14.** The rule was "add M = 14 if W_c or ν move with the smallest
-M, or y is unconstrained". y is unconstrained (interval spans 1 unit or more in every row;
-bound hits in 7-58 % of refits). Whether W_c and ν move by more than 2σ is not settled by
+M, or y is unconstrained". y is unconstrained (in every row it is either at a bound or has a 68 % interval at
+least 1 unit wide; bound hits in 7-58 % of refits). Whether W_c and ν move by more than 2σ is not settled by
 these rows because they share data (the shifts are 1-1.4σ in single-row errors). So the trigger
 fires on y alone. I have not run M = 14.
 
@@ -100,7 +100,7 @@ fires on y alone. I have not run M = 14.
   pull sd 0.97, 0.82, 0.97).
 - The model without the irrelevant term is rejected on synthetic data with one (W_c biased by 28σ,
   Q ≈ 1e-25), so Q can say no.
-- 27 starts all reach one minimum (χ² spread under 1 %) on the real data for n_R = 2 and 3.
+- 81 starts (a wider grid than the 27 used in production) all reach one minimum on the real data for n_R = 2 and 3 (χ² 263-264 and 168-171).
 - F7: all nine sizes lie on one master curve; residuals have sd consistent with the χ² above.
 
 ## 4. Bugs

@@ -478,7 +478,7 @@ START_GRID = [dict(wc=a, nu=b, y=c, b=0.0) for a in (16.0, 16.5, 17.0)
 def fit_scaling_best(M, W, lam, se, **model) -> dict:
     """Best of 27 starts (lowest chi2 among fits that did not end on a bound; if all end on
     a bound, the lowest chi2 overall, flagged converged = False). The 27 starts were
-    checked on the full data: all end in the same minimum (chi2 spread < 1 %)."""
+    checked on the full data (81 starts, n_R = 2 and 3): all end in the same minimum, chi2 spread < 2 %."""
     fits = [fit_scaling(M, W, lam, se, start=st, **model) for st in START_GRID]
     ok = [f for f in fits if f["converged"]]
     return min(ok or fits, key=lambda f: f["chi2"])
