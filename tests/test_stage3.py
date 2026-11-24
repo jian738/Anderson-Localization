@@ -152,7 +152,10 @@ def test_fitter_is_unbiased_and_bootstrap_errors_cover_on_synthetic_data():
 def test_model_selection_picks_the_smallest_adequate_n_R_on_known_data():
     M, W, se = _layout()
     rng = np.random.default_rng(7)
-    lam = stage3.synthetic_dataset(M, W, se, rng)          # truth has n_R = 2
+    # Strong a_02 so n_R = 1 is clearly inadequate (with the default weak a_02 the rule
+    # correctly keeps n_R = 1, which is adequate at Q = 0.13 on this layout).
+    truth = {**stage3.SYNTH_TRUTH, "a": [0.58, -0.40, -0.60, 0.6, -0.3, 0.0]}
+    lam = stage3.synthetic_dataset(M, W, se, rng, truth=truth)
     d = lam[None] + rng.normal(0, 1, size=(20, M.size)) * se
     r = stage3.select_and_bootstrap(M, W, lam, se, d)
     assert r["chosen"] == 2                                 # n_R = 1 rejected, 2 adequate
