@@ -184,3 +184,106 @@ def stage1_figures(res: dict, mode: str) -> None:
     for name, f in (("F1_xi_vs_W", f1_xi_vs_W), ("F2_xi_vs_E", f2_xi_vs_E),
                     ("F3_lnT_vs_L", f3_lnT), ("S1_transient", s1_transient)):
         _save(f(res), name, out)
+
+
+# ---------------------------------------------------------------- Stage 2
+
+# M is ordered (a size), so it takes one hue with monotone lightness (dataviz
+# "ordinal" ramp, blue steps 250-650: the light end stays >= 2:1 on the surface).
+# One step per M; even and odd M go in separate facets, so neighbouring curves in a
+# panel are two steps (>= 100) apart.
+ORDINAL_BLUE = {4: "#86b6ef", 5: "#6da7ec", 6: "#5598e7", 7: "#3987e5", 8: "#2a78d6",
+                9: "#256abf", 10: "#1c5cab", 11: "#184f95", 12: "#104281"}
+SIZE_MARKERS = ("o", "s", "^", "D", "v")
+
+
+def f4_lambda_vs_W(res: dict):
+    """F4: Lambda_M(W) for every M (even | odd facets), with the benchmark crossing
+    drawn for comparison only."""
+    from .benchmarks import SLEVIN_OHTSUKI_1999 as so
+    rows = res["rows"]
+    Ms = res["grid"]["M"]
+    facets = [m for m in (("even", [M for M in Ms if M % 2 == 0]),
+                          ("odd", [M for M in Ms if M % 2 == 1])) if m[1]]
+    fig, axes = plt.subplots(1, len(facets), figsize=(6.2 * len(facets), 4.8), sharey=True,
+                             squeeze=False)
+    for ax, (name, sizes) in zip(axes[0], facets):
+        for i, M in enumerate(sizes):
+            rs = sorted((r for r in rows if r["M"] == M), key=lambda r: r["W"])
+            ax.errorbar([r["W"] for r in rs], [r["Lambda"] for r in rs], [r["Lambda_se"] for r in rs],
+                        color=ORDINAL_BLUE[M], marker=SIZE_MARKERS[i % 5], mec=SURFACE, mew=0.8,
+                        ms=6, lw=1.4, label=f"M = {M}")
+        ax.axvline(so["W_c"], color=INK2, ls=":", lw=1.2, zorder=0)
+        ax.axhline(so["Lambda_c"], color=INK2, ls=":", lw=1.2, zorder=0)
+        ax.set(xlabel="disorder W  (units of t)")
+        ax.legend(loc="upper right", fontsize=11)
+        _panel_label(ax, f"{'ab'[facets.index((name, sizes))]}   {name} M")
+    axes[0][0].set_ylabel("Λ_M = ξ_M / M")
+    axes[0][0].text(so["W_c"] + 0.08, axes[0][0].get_ylim()[0] + 0.02,
+                    f"Slevin–Ohtsuki 1999\nW_c = {so['W_c']}, Λ_c = {so['Lambda_c']}",
+                    color=INK2, fontsize=10, va="bottom")
+    fig.tight_layout()
+    return fig
+
+
+def s2_error_model(res: dict):
+    """S2: (a) leave-one-out replica pulls vs N(0, 1); (b) SE after merging m blocks,
+    relative to m = 1 (a plateau at 1 means blocks are longer than the correlations)."""
+    rows = res["rows"]
+    err = res["error_model"]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.6))
+    pulls = np.concatenate([r["pulls"] for r in rows])
+    a.hist(pulls, bins=np.linspace(-4, 4, 33), density=True, color=SERIES[0], alpha=0.85,
+           edgecolor=SURFACE, lw=1.0, label=f"{pulls.size} replica pulls")
+    x = np.linspace(-4, 4, 200)
+    a.plot(x, np.exp(-x**2 / 2) / np.sqrt(2 * np.pi), **PRED, label="N(0, 1)")
+    a.set(xlabel="pull  (γ_r − γ_others) / σ", ylabel="density")
+    a.text(0.02, 0.95, f"χ² = {err['chi2']:.0f} / {err['dof']} dof,  Q = {err['Q']:.2f}\n"
+           f"pull sd = {err['pull_sd']:.3f}", transform=a.transAxes, va="top", color=INK, fontsize=11)
+    a.legend(loc="upper right", fontsize=11)
+    _panel_label(a, "a")
+    Ms = res["grid"]["M"]
+    groups = [M for M in (min(Ms), Ms[len(Ms) // 2], max(Ms))]
+    groups = list(dict.fromkeys(groups))
+    for i, M in enumerate(groups):
+        rs = [r for r in rows if r["M"] == M]
+        ms = sorted(int(k) for k in rs[0]["se_ratio"])
+        v = np.array([[r["se_ratio"][m] if m in r["se_ratio"] else r["se_ratio"][str(m)] for m in ms]
+                      for r in rs])
+        b.errorbar(np.array(ms) * 1.05 ** (i - 1), v.mean(0), v.std(0, ddof=1) / np.sqrt(len(rs)),
+                   label=f"M = {M}", lw=1.4, **_series(i))
+    b.axhline(1.0, **PRED)
+    b.set(xscale="log", xlabel=f"blocks merged  (block = {res['block_steps']} steps)",
+          ylabel="SE(merged) / SE(single block)", ylim=(0.8, 1.2))
+    b.set_xticks([1, 2, 4, 8], labels=["1", "2", "4", "8"])
+    b.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    b.legend(loc="upper left", fontsize=11)
+    _panel_label(b, "b")
+    fig.tight_layout()
+    return fig
+
+
+def s3_lambda_vs_M(res: dict):
+    """S3: Lambda_M vs M at the window edges and the middle (Sec. 3.3 limits)."""
+    rows = res["rows"]
+    Ws = res["grid"]["W"]
+    picks = list(dict.fromkeys([Ws[0], Ws[len(Ws) // 2], Ws[-1]]))
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    for i, W in enumerate(picks):
+        rs = sorted((r for r in rows if r["W"] == W), key=lambda r: r["M"])
+        ax.errorbar([r["M"] for r in rs], [r["Lambda"] for r in rs], [r["Lambda_se"] for r in rs],
+                    lw=1.4, label=f"W = {W}", **_series(i))
+    ax.set(xlabel="bar width M", ylabel="Λ_M = ξ_M / M")
+    ax.set_xticks(res["grid"]["M"])
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
+    fig.tight_layout()
+    return fig
+
+
+def stage2_figures(res: dict, mode: str) -> None:
+    """Write F4, S2, S3 (full: docs/results/stage-2-figures; quick: figures/quick)."""
+    apply_style()
+    out = DOCS_RESULTS_DIR / "stage-2-figures" if mode == "full" else FIGURES_DIR / "quick"
+    for name, f in (("F4_Lambda_vs_W", f4_lambda_vs_W), ("S2_error_model", s2_error_model),
+                    ("S3_Lambda_vs_M", s3_lambda_vs_M)):
+        _save(f(res), name, out)
