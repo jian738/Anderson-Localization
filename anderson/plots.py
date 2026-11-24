@@ -194,7 +194,8 @@ def stage1_figures(res: dict, mode: str) -> None:
 # One step per M; even and odd M go in separate facets, so neighbouring curves in a
 # panel are two steps (>= 100) apart.
 ORDINAL_BLUE = {4: "#86b6ef", 5: "#6da7ec", 6: "#5598e7", 7: "#3987e5", 8: "#2a78d6",
-                9: "#256abf", 10: "#1c5cab", 11: "#184f95", 12: "#104281"}
+                9: "#256abf", 10: "#1c5cab", 11: "#184f95", 12: "#104281",
+                14: "#0b3266"}   # 14 added for Stage 4 (one ramp step darker than 12)
 SIZE_MARKERS = ("o", "s", "^", "D", "v")
 
 
@@ -413,4 +414,109 @@ def stage3_figures(res: dict, mode: str) -> None:
     out = DOCS_RESULTS_DIR / "stage-3-figures" if mode == "full" else FIGURES_DIR / "quick"
     for name, f in (("F5_crossings", f5_crossings), ("F6_slope", f6_slope),
                     ("F7_collapse", f7_collapse), ("S4_stability", s4_stability)):
+        _save(f(res), name, out)
+
+
+# ---------------------------------------------------------------- Stage 4: level ratios
+
+GOE_R, POISSON_R = 0.5307, 2 * np.log(2) - 1     # same values as anderson/levels3d.py
+
+
+def _r_curves(res):
+    pts = res["points"]
+    Ls = sorted({p["L"] for p in pts})
+    return pts, Ls
+
+
+def f8_r_vs_W(res: dict):
+    """F8: <r~>(W) for every L. a: full range with the GOE / Poisson limits; b: zoom on the
+    dense window with the Stage 3 W_c (transfer matrix) as a band."""
+    pts, Ls = _r_curves(res)
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8), gridspec_kw=dict(width_ratios=[1, 1.2]))
+    for ax, dense_only in zip(axes, (False, True)):
+        for i, L in enumerate(Ls):
+            ps = sorted((p for p in pts if p["L"] == L and (not dense_only or 13 <= p["W"] <= 19)),
+                        key=lambda p: p["W"])
+            ax.errorbar([p["W"] for p in ps], [p["r"] for p in ps], [p["se"] for p in ps],
+                        color=ORDINAL_BLUE[L], marker=SIZE_MARKERS[i % 5], mec=SURFACE, mew=0.8,
+                        ms=5 if dense_only else 6, lw=1.2, label=f"L = {L}")
+        ax.set(xlabel="disorder W  (units of t)")
+    ax = axes[0]
+    for v, lab in ((GOE_R, "GOE 0.531"), (POISSON_R, "Poisson 0.386")):
+        ax.axhline(v, **PRED)
+        ax.text(29.5, v + 0.004, lab, color=INK2, fontsize=10, ha="right", va="bottom")
+    ax.set_ylabel(r"$\langle \tilde r \rangle$  (central 10 % of levels)")
+    ax.legend(loc="lower left", fontsize=10)
+    ax = axes[1]
+    ax.axvspan(16.68 - 0.18, 16.68 + 0.18, color=GRID, zorder=0)
+    ax.text(16.68, 0.995, "Stage 3 $W_c$ = 16.68 ± 0.18", transform=matplotlib.transforms.blended_transform_factory(
+        ax.transData, ax.transAxes), color=INK2, fontsize=10, ha="center", va="top")
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b   zoom")
+    fig.tight_layout()
+    return fig
+
+
+def f9_r_crossings(res: dict):
+    """F9: crossings of <r~> curves for every size pair vs the smaller size, by size gap
+    (gap 2, 4, >= 6: three series). a: W_x with the Stage 3 W_c band; b: r_x with limits."""
+    cr = [c for c in res["crossings"] if c["crosses"]]
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.8))
+    groups = (("L' = L + 2", lambda g: g == 2), ("L' = L + 4", lambda g: g == 4),
+              ("L' ≥ L + 6", lambda g: g >= 6))
+    for ax, (key, err) in zip(axes, (("W_x", "W_se"), ("r_x", "r_se"))):
+        for i, (lab, sel) in enumerate(groups):
+            cs = [c for c in cr if sel(c["L2"] - c["L"])]
+            if cs:
+                ax.errorbar([c["L"] + 0.15 * (i - 1) for c in cs], [c[key] for c in cs],
+                            [c[err] for c in cs], label=lab, lw=1.2, ms=6, ls="none", **_series(i))
+        ax.set(xlabel="smaller size L of the pair")
+    axes[0].axhspan(16.68 - 0.18, 16.68 + 0.18, color=GRID, zorder=0)
+    axes[0].axhline(16.68, color=INK2, ls=":", lw=1.2, zorder=0)
+    axes[0].set_ylabel(r"crossing $W_x$")
+    axes[0].text(0.02, 0.97, "band: Stage 3 $W_c$ = 16.68 ± 0.18", transform=axes[0].transAxes,
+                 color=INK2, fontsize=10, va="top")
+    axes[0].legend(loc="lower right", fontsize=11)
+    axes[1].set_ylabel(r"crossing $\langle \tilde r \rangle_x$")
+    for v, lab in ((GOE_R, "GOE"), (POISSON_R, "Poisson")):
+        axes[1].axhline(v, **PRED)
+    n_no = sum(not c["crosses"] for c in res["crossings"])
+    if n_no:
+        axes[0].text(0.02, 0.03, f"{n_no} pair(s) do not cross in W 13–19", transform=axes[0].transAxes,
+                     color=INK2, fontsize=10)
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
+    fig.tight_layout()
+    return fig
+
+
+def s5_r_stability(res: dict):
+    """S5: W_c and nu from the r~ scaling fit for each stability row (bootstrap 68 % intervals),
+    with the Stage 3 values as bands. Rows without an adequate model are listed, not drawn."""
+    tab = res["scaling"]
+    rows = [(n, t) for n, t in tab.items() if t.get("chosen")]
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 0.6 * max(len(tab), 3) + 1.6), sharey=True)
+    names = list(tab)
+    for ax, (k, ref, rse) in zip(axes, (("wc", 16.68, 0.18), ("nu", 1.58, 0.17))):
+        ax.axvspan(ref - rse, ref + rse, color=GRID, zorder=0)
+        for n, t in rows:
+            f, b = t["result"]["fit"], t["result"]["boot"][k]
+            y = names.index(n)
+            ax.errorbar([f[k]], [y], xerr=[[f[k] - b["lo"]], [b["hi"] - f[k]]], color=SERIES[0],
+                        marker="o", mec=SURFACE, ms=6, lw=1.4)
+        ax.set(xlabel={"wc": r"$W_c$", "nu": r"$\nu$"}[k])
+    axes[0].set_yticks(range(len(names)))
+    axes[0].set_yticklabels([n + ("" if tab[n].get("chosen") else "  (no adequate model)") for n in names])
+    axes[0].invert_yaxis()
+    _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
+    fig.tight_layout()
+    return fig
+
+
+def stage4_figures(res: dict, mode: str) -> None:
+    """Write F8, F9, S5 (full: docs/results/stage-4-figures; quick: figures/quick)."""
+    apply_style()
+    out = DOCS_RESULTS_DIR / "stage-4-figures" if mode == "full" else FIGURES_DIR / "quick"
+    figs = [("F8_r_vs_W", f8_r_vs_W), ("F9_r_crossings", f9_r_crossings)]
+    if res.get("scaling"):
+        figs.append(("S5_r_stability", s5_r_stability))
+    for name, f in figs:
         _save(f(res), name, out)

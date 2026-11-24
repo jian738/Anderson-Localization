@@ -10,7 +10,7 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
 import argparse  # noqa: E402
 import sys  # noqa: E402
 
-from . import jobs, stage1, stage2, stage3  # noqa: E402
+from . import jobs, stage1, stage2, stage3, stage4  # noqa: E402
 from .config import DEFAULT_WORKERS  # noqa: E402
 
 
@@ -37,7 +37,7 @@ def run_stage(module, all_jobs, mode: str, workers: int, force: bool, figures) -
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m anderson.run")
-    ap.add_argument("stage", choices=["stage1", "stage2", "stage3", "figures"])
+    ap.add_argument("stage", choices=["stage1", "stage2", "stage3", "stage4", "figures"])
     ap.add_argument("--quick", action="store_true", help="small sizes, smoke test (< 2 min)")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     ap.add_argument("--force", action="store_true", help="recompute even if cached")
@@ -56,12 +56,16 @@ def main(argv=None) -> int:
             ap.error("stage3 analyses the full Stage 2 grid; --quick is not supported")
         plots.stage3_figures(stage3.analyze(mode), mode)
         return 0
+    if a.stage == "stage4":
+        all_jobs = [j for g in stage4.stage4_jobs(mode).values() for j in g]
+        return run_stage(stage4, all_jobs, mode, a.workers, a.force, plots.stage4_figures)
     if a.stage == "figures":
         # From cache only: analyze() raises if a stage's jobs have not been run.
         plots.stage1_figures(stage1.analyze(mode), mode)
         plots.stage2_figures(stage2.analyze(mode), mode)
         if mode == "full":
             plots.stage3_figures(stage3.load_analysis(mode), mode)
+            plots.stage4_figures(stage4.load_analysis(mode), mode)
         return 0
     return 1
 

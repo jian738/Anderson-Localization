@@ -49,3 +49,83 @@ def test_validate_fitter_uses_given_truth():
                         start=dict(wc=16.5, nu=1.57, y=-2.0, b=0.0))
     assert abs(r["wc"]["mean_fit"] - 16.5) < 0.01
     assert abs(r["nu"]["mean_fit"] - 1.57) < 0.01
+
+
+def _synthetic_samples(rng, n=400, sd=0.024):
+    """Per-realisation samples whose means follow R_SYNTH_TRUTH (dense + coarse grid)."""
+    from anderson.stage3 import _basis
+    t = stage4.R_SYNTH_TRUTH
+    out = {}
+    for L in (6, 8, 10, 12, 14):
+        for W in stage4.DENSE_W:
+            mu = (_basis(np.array([L], float), np.array([W]), t["wc"], t["nu"], t["y"], t["b"], 2, 1)
+                  @ np.array(t["a"]))[0]
+            out[(L, W)] = mu + rng.normal(0, sd, n)
+        out[(L, 6.0)] = 0.5307 + rng.normal(0, sd, n)
+        out[(L, 30.0)] = 0.3863 + rng.normal(0, sd, n)
+    return out
+
+
+def _true_crossing(a, b):
+    from scipy.optimize import brentq
+    from anderson.stage3 import _basis
+    t = stage4.R_SYNTH_TRUTH
+    f = lambda W, L: (_basis(np.array([L], float), np.array([W]), t["wc"], t["nu"], t["y"],
+                             t["b"], 2, 1) @ np.array(t["a"]))[0]
+    return brentq(lambda W: f(W, b) - f(W, a), 13.0, 19.0)
+
+
+def test_crossing_recovers_known_answer():
+    rng = np.random.default_rng(11)
+    keys, ana, draws = stage4.bootstrap_points(_synthetic_samples(rng), 300, seed=(1, 2))
+    cr = {(c["L"], c["L2"]): c for c in stage4.crossings(keys, ana, draws)}
+    c = cr[(6, 14)]
+    assert c["crosses"]
+    assert abs(c["W_x"] - _true_crossing(6, 14)) < 3 * c["W_se"], (c["W_x"], c["W_se"])
+
+
+def test_bootstrap_se_matches_analytic_se():
+    rng = np.random.default_rng(12)
+    keys, ana, draws = stage4.bootstrap_points({(6, 16.5): rng.normal(0.5, 0.03, 500)}, 2000, seed=(1, 3))
+    assert abs(draws[:, 0].std() / ana[0, 1] - 1) < 0.08
+
+
+def test_acceptance_limits_and_ordering_on_synthetic():
+    rng = np.random.default_rng(13)
+    keys, ana, draws = stage4.bootstrap_points(_synthetic_samples(rng, n=1500), 200, seed=(1, 4))
+    cr = stage4.crossings(keys, ana, draws)
+    sc = {"all dense (L 6-14, W 13-19)": dict(chosen=None)}
+    acc = stage4.acceptance(keys, ana, cr, sc)
+    assert acc["C1 extended limit"]["verdict"] == "pass"
+    assert acc["C2 localized limit"]["verdict"] == "pass"
+    assert acc["C3 ordering flips"]["verdict"] == "pass"
+
+
+def test_acceptance_c2_can_fail():
+    # A localized limit 0.02 off must fail C2 (tolerance 0.01): the check is not vacuous.
+    rng = np.random.default_rng(14)
+    s = _synthetic_samples(rng, n=1500)
+    s[(14, 30.0)] = s[(14, 30.0)] + 0.02
+    keys, ana, draws = stage4.bootstrap_points(s, 100, seed=(1, 5))
+    acc = stage4.acceptance(keys, ana, stage4.crossings(keys, ana, draws),
+                            {"all dense (L 6-14, W 13-19)": dict(chosen=None)})
+    assert acc["C2 localized limit"]["verdict"] == "FAIL"
+
+
+def test_rough_crossing_none_when_curves_do_not_cross():
+    Ws = np.array([1.0, 2.0, 3.0])
+    assert np.isnan(stage4._rough_crossing(Ws, np.zeros(3), np.ones(3)))
+
+
+def test_stage4_figures_render_from_synthetic():
+    from anderson import plots
+    rng = np.random.default_rng(15)
+    keys, ana, draws = stage4.bootstrap_points(_synthetic_samples(rng), 100, seed=(1, 6))
+    cr = stage4.crossings(keys, ana, draws)
+    res = dict(points=[dict(L=L, W=W, r=float(ana[i, 0]), se=float(ana[i, 1])) for i, (L, W) in enumerate(keys)],
+               crossings=[{k: v for k, v in c.items() if not k.endswith("_draws")} for c in cr])
+    plots.apply_style()
+    for f in (plots.f8_r_vs_W, plots.f9_r_crossings):
+        fig = f(res)
+        assert len(fig.axes) == 2
+        plots.plt.close(fig)
