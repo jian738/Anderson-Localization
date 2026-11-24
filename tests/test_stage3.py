@@ -147,3 +147,13 @@ def test_fitter_is_unbiased_and_bootstrap_errors_cover_on_synthetic_data():
     c = stage3.validate_bootstrap_coverage(M, W, se, n_sets=60, n_boot=100)
     for k in ("wc", "nu", "y"):
         assert abs(c[k]["pull_mean"]) < 0.5 and 0.7 < c[k]["pull_sd"] < 1.4
+
+
+def test_model_selection_picks_the_smallest_adequate_n_R_on_known_data():
+    M, W, se = _layout()
+    rng = np.random.default_rng(7)
+    lam = stage3.synthetic_dataset(M, W, se, rng)          # truth has n_R = 2
+    d = lam[None] + rng.normal(0, 1, size=(20, M.size)) * se
+    r = stage3.select_and_bootstrap(M, W, lam, se, d)
+    assert r["chosen"] == 2                                 # n_R = 1 rejected, 2 adequate
+    assert r["models"][0]["Q"] < 1e-3 and r["result"]["boot"]["wc"]["sd"] > 0

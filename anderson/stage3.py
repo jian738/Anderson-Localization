@@ -465,3 +465,74 @@ def validate_bootstrap_coverage(M, W, se, n_sets: int = 150, n_boot: int = 200,
             cover[k].append(b["lo"] <= t <= b["hi"])
     return {k: dict(pull_mean=float(np.mean(v)), pull_sd=float(np.std(v, ddof=1)),
                     coverage68=float(np.mean(cover[k])), n=len(v)) for k, v in z.items() if v}
+
+
+# ---------------------------------------------------------------- step 5/6: production fit + stability
+
+Q_ADEQUATE = 0.05        # a model is adequate if Q >= this; fixed before the table was made
+N_R_CHOICES = (1, 2, 3, 4)
+START_GRID = [dict(wc=a, nu=b, y=c, b=0.0) for a in (16.0, 16.5, 17.0)
+              for b in (1.0, 1.5, 2.5) for c in (-0.5, -2.0, -4.0)]
+
+
+def fit_scaling_best(M, W, lam, se, **model) -> dict:
+    """Best of 27 starts (lowest chi2 among fits that did not end on a bound; if all end on
+    a bound, the lowest chi2 overall, flagged converged = False). The 27 starts were
+    checked on the full data: all end in the same minimum (chi2 spread < 1 %)."""
+    fits = [fit_scaling(M, W, lam, se, start=st, **model) for st in START_GRID]
+    ok = [f for f in fits if f["converged"]]
+    return min(ok or fits, key=lambda f: f["chi2"])
+
+
+def select_and_bootstrap(M, W, lam, se, lam_draws, n_I=1, nonlinear=True, n_R_choices=N_R_CHOICES):
+    """Fit n_R = 1.. and keep the smallest adequate model (Q >= Q_ADEQUATE, converged).
+
+    Out: dict(models=[fit for each n_R], chosen=n_R or None, result=fit_bootstrap output
+    for the chosen model or None). Choosing n_R from the same data is a selection step:
+    it is reported, and the stability table shows what each n_R would have given.
+    """
+    models = [dict(n_R=n, **{k: v for k, v in fit_scaling_best(M, W, lam, se, n_R=n, n_I=n_I,
+                                                              nonlinear=nonlinear).items()
+                              if k in ("wc", "nu", "y", "b", "lam_c", "chi2", "dof", "Q",
+                                       "converged")}) for n in n_R_choices]
+    adequate = [m for m in models if m["Q"] >= Q_ADEQUATE and m["converged"]]
+    if not adequate:
+        return dict(models=models, chosen=None, result=None)
+    n = adequate[0]["n_R"]
+    start = {k: adequate[0][k] for k in ("wc", "nu", "y", "b") if adequate[0][k] == adequate[0][k]}
+    res = fit_bootstrap(M, W, lam, se, lam_draws, n_R=n, n_I=n_I, nonlinear=nonlinear, start=start)
+    return dict(models=models, chosen=n, result=res)
+
+
+def scaling_study(mode: str = "full", n_boot: int = 500) -> dict:
+    """Production fit and stability table. Writes results/{mode}/stage3/scaling.json.
+
+    Each row is a data selection / model family; within each, the smallest adequate n_R is
+    used (rule in select_and_bootstrap). Rows: all data; lowest M; odd/even M; W window; no
+    irrelevant term; no nonlinear term b.
+    """
+    keys, draws, ana, col, Ms, Ws = _setup(mode, n_boot)
+    M = np.array([k[0] for k in keys], float)
+    W = np.array([k[1] for k in keys], float)
+    rows = {"all data (M 4-12, W 14-19)": {}}
+    for m0 in (5, 6, 7):
+        rows[f"M >= {m0}"] = dict(m=M >= m0)
+    rows["even M only"] = dict(m=M % 2 == 0)
+    rows["odd M only"] = dict(m=M % 2 == 1)
+    rows["W 15-18"] = dict(m=(W >= 15) & (W <= 18))
+    rows["W 15.5-17.5"] = dict(m=(W >= 15.5) & (W <= 17.5))
+    rows["no irrelevant term (all data)"] = dict(n_I=0)
+    rows["no irrelevant term (W 15.5-17.5)"] = dict(m=(W >= 15.5) & (W <= 17.5), n_I=0)
+    rows["no nonlinear b (all data)"] = dict(nonlinear=False)
+    table = {}
+    for name, cfg in rows.items():
+        m = cfg.get("m", np.ones(len(M), bool))
+        table[name] = select_and_bootstrap(
+            M[m], W[m], ana[m, 0], ana[m, 1], draws[:, m],
+            n_I=cfg.get("n_I", 1), nonlinear=cfg.get("nonlinear", True))
+        table[name]["n_points"] = int(m.sum())
+    out = dict(mode=mode, n_boot=n_boot, q_adequate=Q_ADEQUATE, table=table)
+    path = results_dir(mode) / "stage3" / "scaling.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=1, default=float))
+    return out
