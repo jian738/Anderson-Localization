@@ -27,7 +27,11 @@ N_COARSE = 200                # limit points only need ~0.002-0.005 (C1/C2 toler
 # Dense grid extended from the planned 14 down to 13 before any data: the pilot put the
 # L = 8/12 crossing at or below W = 15 (deviation from criterion B, approved).
 DENSE_W = tuple(float(w) for w in np.arange(13.0, 19.001, 0.25))
-COARSE_W = (6.0, 7.0, 8.0, 9.0, 10.0, 22.0, 24.0, 26.0, 30.0)
+# 60-100 added 2026-11-25 AFTER the data, as a follow-up to the C2 failure at W = 30 (diagnostic:
+# r~ reaches Poisson by W = 100). They feed only the post-hoc check C2b; C2 stays at W = 30.
+COARSE_W = (6.0, 7.0, 8.0, 9.0, 10.0, 22.0, 24.0, 26.0, 30.0, 60.0, 80.0, 100.0)
+C2_W = 30.0        # pre-registered localized-limit point ("highest W" when registered)
+C2B_W = 100.0      # follow-up point, labelled post hoc
 
 GRIDS = {
     "full": dict(L=(6, 8, 10, 12, 14), dense=DENSE_W, coarse=COARSE_W,
@@ -122,13 +126,17 @@ def bootstrap_points(samples: dict[tuple, np.ndarray], n_boot: int, seed=BOOT_SE
     draws (n_boot, n). Points are independent jobs, so each is resampled separately;
     one draw index is one complete dataset for a refit.
     """
-    rng = np.random.default_rng(np.random.SeedSequence(seed))
+    from .seeds import encode_param
     keys = sorted(samples)
     ana = np.array([(samples[k].mean(), samples[k].std(ddof=1) / np.sqrt(samples[k].size))
                     for k in keys])
     draws = np.empty((n_boot, len(keys)))
-    for c, k in enumerate(keys):
-        x = samples[k]
+    for c, (L, W) in enumerate(keys):
+        # One stream per (L, W), as for the simulation seeds. Bug (2026-11-25): a single stream
+        # in key order meant adding W = 60-100 changed every other point's draws, and C4
+        # flipped (pair 10-12: 3.00 -> 2.91 sigma) with no change in its data.
+        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(int(L), encode_param(W))))
+        x = samples[(L, W)]
         draws[:, c] = x[rng.integers(0, x.size, size=(n_boot, x.size))].mean(axis=1)
     return keys, ana, draws
 
@@ -268,9 +276,16 @@ def acceptance(keys, ana, cr, sc) -> dict:
                                     W=Wlo, L=Lmax, r=m, se=s, dev=m - lv.GOE_R,
                                     devs_by_L={int(L): float(d) for L, d in devs.items()})
     # C2: highest W, largest L within 0.01 of Poisson.
-    m, s = val[(Lmax, Whi)]
+    # C2 is pinned to the registered point: max(W) would have moved it when W = 60-100 were added.
+    w2 = C2_W if (Lmax, C2_W) in val else Whi
+    m, s = val[(Lmax, w2)]
     acc["C2 localized limit"] = dict(verdict=_v(abs(m - lv.POISSON_R) <= LIMIT_TOL),
-                                     W=Whi, L=Lmax, r=m, se=s, dev=m - lv.POISSON_R)
+                                     W=w2, L=Lmax, r=m, se=s, dev=m - lv.POISSON_R)
+    if (Lmax, C2B_W) in val:
+        m, s = val[(Lmax, C2B_W)]
+        acc["C2b localized limit, follow-up (post hoc)"] = dict(
+            verdict=_v(abs(m - lv.POISSON_R) <= LIMIT_TOL), W=C2B_W, L=Lmax, r=m, se=s,
+            dev=m - lv.POISSON_R, z=(m - lv.POISSON_R) / s)
     # C3: r~ rises with L at W = 14, falls at W = 19, |z| >= 3 for the extreme pair.
     z = {}
     for W in (14.0, 19.0):

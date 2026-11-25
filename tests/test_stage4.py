@@ -140,3 +140,29 @@ def test_unresolved_crossing_is_not_counted():
     keys, ana, draws = stage4.bootstrap_points(_synthetic_samples(rng), 100, seed=(1, 7))
     for c in stage4.crossings(keys, ana, draws):
         assert c["crosses"] == bool(np.isfinite(c.get("W_x", np.nan)))
+
+
+def test_c2_stays_at_registered_w30_when_deeper_points_exist():
+    # Adding W = 60-100 must not move the pre-registered C2 point (it used max W).
+    rng = np.random.default_rng(17)
+    s = _synthetic_samples(rng, n=1500)
+    for L in (6, 8, 10, 12, 14):
+        s[(L, 100.0)] = 0.3863 + rng.normal(0, 0.024, 1500)
+    s[(14, 30.0)] = s[(14, 30.0)] + 0.02          # registered point fails
+    keys, ana, draws = stage4.bootstrap_points(s, 100, seed=(1, 8))
+    acc = stage4.acceptance(keys, ana, stage4.crossings(keys, ana, draws),
+                            {"all dense (L 6-14, W 13-19)": dict(chosen=None)})
+    assert acc["C2 localized limit"]["W"] == 30.0
+    assert acc["C2 localized limit"]["verdict"] == "FAIL"
+    assert acc["C2b localized limit, follow-up (post hoc)"]["verdict"] == "pass"
+
+
+def test_bootstrap_draws_independent_of_other_points():
+    # Regression: adding a grid point must not change another point's bootstrap draws.
+    rng = np.random.default_rng(18)
+    a = {(6, 16.5): rng.normal(0.5, 0.03, 200)}
+    b = dict(a)
+    b[(4, 100.0)] = rng.normal(0.39, 0.03, 200)      # sorts BEFORE (6, 16.5): shifts a shared stream
+    ka, _, da = stage4.bootstrap_points(a, 50, seed=(1, 9))
+    kb, _, db = stage4.bootstrap_points(b, 50, seed=(1, 9))
+    assert np.array_equal(da[:, ka.index((6, 16.5))], db[:, kb.index((6, 16.5))])
