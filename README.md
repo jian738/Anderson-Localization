@@ -40,8 +40,9 @@ python -m pytest -m slow    # production-gating checks for the bar kernel (~80 s
 anderson/   config, seeds, cache, stats, benchmarks (comparison only), + stage modules
 tests/      pytest suite
 results/    raw cache, gitignored (results/quick/ and results/full/ never mix)
-figures/    final slide figures F1–F9
-docs/       analytics.tex, docs/results/stage-N.md reports
+figures/    quick-mode smoke-test figures only (figures/quick/, gitignored)
+docs/       analytics.tex, docs/results/stage-N.md reports, final figures F1–F9 and S1–S5
+            in docs/results/stage-N-figures/
 ```
 
 ## Reproducibility
