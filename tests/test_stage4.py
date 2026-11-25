@@ -129,3 +129,14 @@ def test_stage4_figures_render_from_synthetic():
         fig = f(res)
         assert len(fig.axes) == 2
         plots.plt.close(fig)
+
+
+def test_unresolved_crossing_is_not_counted():
+    # Regression: a pair whose local fit has no root (W_x = nan) must be crosses=False,
+    # so C4 judges only pairs that have a crossing value.
+    assert stage4._resolved(16.4) is True
+    assert stage4._resolved(float("nan")) is False
+    rng = np.random.default_rng(16)
+    keys, ana, draws = stage4.bootstrap_points(_synthetic_samples(rng), 100, seed=(1, 7))
+    for c in stage4.crossings(keys, ana, draws):
+        assert c["crosses"] == bool(np.isfinite(c.get("W_x", np.nan)))

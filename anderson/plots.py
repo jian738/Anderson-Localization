@@ -481,7 +481,7 @@ def f9_r_crossings(res: dict):
         axes[1].axhline(v, **PRED)
     n_no = sum(not c["crosses"] for c in res["crossings"])
     if n_no:
-        axes[0].text(0.02, 0.03, f"{n_no} pair(s) do not cross in W 13–19", transform=axes[0].transAxes,
+        axes[0].text(0.02, 0.03, f"{n_no} pair(s): no resolvable crossing in W 13–19", transform=axes[0].transAxes,
                      color=INK2, fontsize=10)
     _panel_label(axes[0], "a"); _panel_label(axes[1], "b")
     fig.tight_layout()

@@ -190,6 +190,13 @@ def _rough_crossing(Ws, a, b) -> float:
     return float(Ws[i] - d[i] * (Ws[i + 1] - Ws[i]) / (d[i + 1] - d[i]))
 
 
+def _resolved(w_x: float) -> bool:
+    """A crossing counts only if the local fit of the DATA has a root. Bug (2026-11-25): pairs
+    8-12 and 12-14 had a grid sign change but no root (curves equal within errors), were
+    marked crosses=True with W_x = nan, and the nan made C4 fail for a pair with no value."""
+    return bool(np.isfinite(w_x))
+
+
 def crossings(keys, ana, draws) -> list[dict]:
     """Every size-pair crossing on the dense grid, Stage 3's local-quadratic method (9 points).
 
@@ -211,7 +218,7 @@ def crossings(keys, ana, draws) -> list[dict]:
                 continue
             r = crossing_with_errors(dense, (ana[ca, 0], ana[cb, 0]), (ana[ca, 1], ana[cb, 1]),
                                      draws[:, ca], draws[:, cb], w0, **BASE_WINDOW)
-            out.append(dict(L=a, L2=b, crosses=True, W_x=r["W_x"], r_x=r["Lambda_x"],
+            out.append(dict(L=a, L2=b, crosses=_resolved(r["W_x"]), W_x=r["W_x"], r_x=r["Lambda_x"],
                             W_se=float(np.nanstd(r["W_draws"], ddof=1)),
                             r_se=float(np.nanstd(r["L_draws"], ddof=1)),
                             frac_failed=float(np.mean(~np.isfinite(r["W_draws"]))),
