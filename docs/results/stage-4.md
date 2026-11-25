@@ -19,26 +19,27 @@ measure ν, and it does not reach the Poisson limit by W = 30.**
 | A6 | Error bars | pass | batch-mean χ² = 357/350 (Q = 0.38), pull sd 0.95. Naive per-level SE is 16 % too small (ratio 1.16, L = 8, W = 16.5) |
 | C1 | Extended limit | **pass** | W = 6, L = 14: 0.5316 ± 0.0012 (GOE 0.5307, dev +0.0009) |
 | C2 | Localized limit | **FAIL** | W = 30, L = 14: 0.4104 ± 0.0014 (Poisson 0.3863, dev +0.024, tolerance 0.01) |
+| C2b | Localized limit at W = 100 (follow-up, **post hoc**) | pass | W = 100, L = 14: 0.3897 ± 0.0014 (dev +0.0035, 2.5σ) |
 | C3 | Ordering flips | **marginal** | pair 6–14: z = +2.0 at W = 14 (needed ≥ 3), z = −8.8 at W = 19 |
-| C4 | Crossing value between limits | **pass** (after bug 2) | 8 resolvable pairs: r_x = 0.5157–0.5214, all > 40σ above Poisson and ≥ 3σ below GOE (10–12 borderline at 3.00σ). As first coded: FAIL |
-| C5 | W_c vs Stage 3 (16.68 ± 0.18) | pass, **no power** | scaling fit W_c = 16.06 ± 0.88, z = −0.7; that fit is not constrained (below) |
-| C6 | ν | not constrained | ν = 0.51 ± 0.38, at the lower bound 0.5; 336 of 500 refits on a bound |
+| C4 | Crossing value between limits | **FAIL** (narrow) | 8 resolvable pairs: r_x = 0.5157–0.5214, all > 40σ above Poisson; 7 are ≥ 4.6σ below GOE, but 10–12 is 2.88σ below (needed 3) |
+| C5 | W_c vs Stage 3 (16.68 ± 0.18) | pass, **no power** | scaling fit W_c = 16.06 ± 0.89, z = −0.7; that fit is not constrained (below) |
+| C6 | ν | not constrained | ν = 0.51 ± 0.36, at the lower bound 0.5; 343 of 500 refits on a bound |
 
 - **Crossings** (local quadratic, 9 points, 2000 bootstrap draws):
 
   | pair | W_x | r_x |
   |---|---|---|
-  | 6–14 | 16.39 ± 0.19 | 0.5165 ± 0.0013 |
-  | 6–10 | 16.48 ± 0.28 | 0.5159 ± 0.0015 |
-  | 6–8 | 16.54 ± 0.48 | 0.5157 ± 0.0025 |
+  | 6–14 | 16.39 ± 0.20 | 0.5165 ± 0.0014 |
+  | 6–10 | 16.48 ± 0.26 | 0.5159 ± 0.0014 |
+  | 6–8 | 16.54 ± 0.47 | 0.5157 ± 0.0024 |
   | 6–12 | 15.64 ± 0.29 | 0.5200 ± 0.0016 |
-  | 8–10 | 16.24 ± 0.49 | 0.5175 ± 0.0029 |
-  | 8–14 | 16.01 ± 0.40 | 0.5188 ± 0.0026 |
+  | 8–10 | 16.24 ± 0.50 | 0.5175 ± 0.0029 |
+  | 8–14 | 16.01 ± 0.40 | 0.5188 ± 0.0025 |
   | 10–14 | 15.96 ± 0.36 | 0.5192 ± 0.0024 |
-  | 10–12 | 15.48 ± 0.51 | 0.5214 ± 0.0031 |
+  | 10–12 | 15.48 ± 0.54 | 0.5214 ± 0.0032 |
   | 8–12, 12–14 | no resolvable crossing (curves equal within errors over W 13–19) | – |
 
-  - The most precise pair, 6–14, is 1.1σ below the Stage 3 W_c (combined error 0.26).
+  - The most precise pair, 6–14, is 1.1σ below the Stage 3 W_c (combined error 0.27).
   - All eight W_x lie at or below 16.68. They share sizes, so they are not independent and I do not average them.
   - No drift with L can be measured: errors grow to 0.4–0.5 for pairs without L = 6.
 - **Scaling fit.** Smallest adequate n_R (Q ≥ 0.05) as in Stage 3. Every row except one has more than 25 % of
@@ -46,9 +47,9 @@ measure ν, and it does not reach the Poisson limit by W = 30.**
 
   | row | n_R | W_c | ν | refits on bound |
   |---|---|---|---|---|
-  | all dense † | 1 | 16.06 ± 0.88 | 0.51 ± 0.38 | 336 |
-  | L ≥ 8 † | 2 | 16.83 ± 0.29 | 1.04 ± 0.22 | 248 |
-  | W 14–18 † | 1 | 16.34 ± 0.75 | 0.81 ± 0.59 | 274 |
+  | all dense † | 1 | 16.06 ± 0.89 | 0.51 ± 0.36 | 343 |
+  | L ≥ 8 † | 2 | 16.83 ± 0.29 | 1.04 ± 0.27 | 243 |
+  | W 14–18 † | 1 | 16.34 ± 0.77 | 0.81 ± 0.66 | 271 |
   | no irrelevant term | 1 | 15.80 ± 0.12 | 1.69 ± 0.10 | 0 |
   | 5 % window | – | no adequate converged model | – | – |
 
@@ -61,6 +62,9 @@ measure ν, and it does not reach the Poisson limit by W = 30.**
   At W = 30 it still falls with L (0.443, 0.436, 0.422, 0.416, 0.410 for L = 6–14). So the kernel is not biased:
   W = 30 is not deep enough in the localized phase at these sizes. The pre-registered test point was the problem.
   C2 stays FAIL as registered.
+- **C2 follow-up production points** (W = 60, 80, 100, all L, 200 realisations; added after the data, so post hoc).
+  At L = 14: 0.3895 ± 0.0014, 0.3870 ± 0.0013, 0.3897 ± 0.0014. The localized limit is reached by W ≈ 60 at L = 14;
+  smaller L still sit 0.006-0.016 above Poisson at W = 60. C2b (W = 100) passes; C2 is unchanged.
 - **5 % window.** Values agree with the 10 % window within errors at the coarse points (e.g. W = 30, L = 14: 0.4110
   vs 0.4104). Its larger errors leave the scaling fit with no converged adequate model.
 
@@ -78,6 +82,7 @@ independent ν: at L ≤ 14 the curves are too close on the extended side (sprea
 5. Pre-data fitter validation on a pilot-based r̃ fixture (`stage4.validate_r_fitter`).
 6. Analysis: realisation bootstrap, A6, crossings and scaling fit via Stage 3 functions, C1–C6.
 7. Production run, analysis, C2 diagnostic, figures.
+8. Follow-up: W = 60, 80, 100 production points (39 jobs, 434 s); C2 pinned at W = 30, C2b added; bug 4 fixed.
 
 ## 3. What works well
 - The criteria, analysis and figures were all fixed and tested on synthetic data before the data existed.
@@ -91,7 +96,8 @@ independent ν: at L ≤ 14 the curves are too close on the extended side (sprea
 | # | Cell / file | Bug | Effect | Fix |
 |---|---|---|---|---|
 | 1 | `tests/conftest.py`, `pyproject.toml` | pytest plugins (hydra, typeguard, zarr, anyio) imported numpy before the BLAS thread limit | Fast suite 224 s at 820 % CPU; production workers fell to ~50 % for ~5 min | Plugins disabled in addopts; regression test checks numpy is not preloaded |
-| 2 | `stage4.crossings` | A pair with a grid sign change but no root in the local fit was marked `crosses=True` with W_x = NaN | C4 failed on two pairs that have no crossing value (8–12, 12–14) | `_resolved()`: such pairs are "no resolvable crossing"; regression test. Verdict changed FAIL → pass; both are reported |
+| 2 | `stage4.crossings` | A pair with a grid sign change but no root in the local fit was marked `crosses=True` with W_x = NaN | C4 failed on two pairs that have no crossing value (8–12, 12–14) | `_resolved()`: such pairs are "no resolvable crossing"; regression test. C4 then passed at 3.00σ, which bug 4 showed was bootstrap luck |
+| 4 | `stage4.bootstrap_points` | One random stream for all points in key order: adding W = 60-100 changed every other point's bootstrap draws | Same data, different SEs; C4 flipped pass → FAIL (pair 10-12: 3.00σ → 2.91σ) | One stream per (L, W), like the simulation seeds; regression test (fails on old code). Final: 2.88σ, C4 FAIL |
 | 3 | my workflow | A heredoc piped into `conda run` never ran (conda run does not forward stdin) | An edit silently did nothing; caught by an empty `git diff` | Used the Edit tool; no code change |
 
 ## 5. Method improvements (not done)
@@ -116,4 +122,6 @@ independent ν: at L ≤ 14 the curves are too close on the extended side (sprea
 | `validate_fitter` hard-coded the Λ truth | Could not validate the r̃ fit | `truth=`, `truth_model=` arguments | One validator for both stages |
 | Tests used all cores | Bug 1 | One BLAS thread enforced | Tests no longer slow production runs |
 | NaN crossings counted | Bug 2 | Unresolved pairs reported separately | C4 judges only pairs with a value |
+| C2 used the highest W | Adding W = 60-100 would have moved the registered test point | C2 pinned at W = 30; W = 100 is a separate post-hoc C2b | The registered criterion cannot drift |
+| Shared bootstrap stream | Bug 4 | Per-point streams | Results do not depend on which other points exist |
 | `run.py`: stage1–3 | – | `stage4`; `figures` includes F8, F9, S5 | One command regenerates all figures |

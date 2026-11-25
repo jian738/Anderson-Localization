@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.1: Stage 4 follow-up, deep localized points (2026-11-25, branch stage-4)
+
+### Results
+- W = 60, 80, 100 for all L (39 jobs, 434 s wall). L = 14: 0.3895, 0.3870, 0.3897 (+-0.0014).
+  Post-hoc check C2b (W = 100) passes (dev +0.0035); registered C2 (W = 30) stays FAIL.
+- Report lines corrected (were false in v4): C4 verdict pass -> FAIL; crossing and fit SEs (bootstrap
+  streams changed, bug below); bug 2 row.
+
+### Fixed
+- Bootstrap used one stream for all points in key order, so adding points changed other points'
+  draws and flipped C4. Now one stream per (L, W).
+- C2 used max(W) and would have moved to W = 100; pinned at the registered W = 30.
+
 ## v4: Stage 4, level-spacing ratio (2026-11-25, branch stage-4)
 
 Report: `docs/results/stage-4.md`. Criteria: `docs/results/stage-4-acceptance.md` (pre-registered).
@@ -11,10 +24,10 @@ Figures: `docs/results/stage-4-figures/` (F8, F9, S5).
 - C2 FAIL: W = 30, L = 14 gives 0.4104 +- 0.0014 (Poisson 0.3863). Diagnostic: W = 100 reaches
   0.3858-0.3889 for L = 8-12, so W = 30 was too shallow, not a kernel bias.
 - C3 marginal: z = +2.0 at W = 14 (needed 3), -8.8 at W = 19.
-- C4 pass after bug fix (8 resolvable pairs, r_x 0.516-0.521); as first coded FAIL.
+- C4 FAIL, narrow: 8 resolvable pairs, r_x 0.516-0.521, but pair 10-12 is 2.88 sigma below GOE (needed 3).
 - Crossing 6-14: W_x = 16.39 +- 0.19, 1.1 sigma below Stage 3 W_c 16.68.
 - Scaling fit not constrained (as predicted by the pre-data validation, fit sd 1.05 / 0.68):
-  W_c 16.06 +- 0.88, nu 0.51 at bound, 336/500 refits on a bound. C5 passes with no power; nu not measured.
+  W_c 16.06 +- 0.89, nu 0.51 at bound, 343/500 refits on a bound. C5 passes with no power; nu not measured.
 
 ### Added
 - `anderson/levels3d.py`, `anderson/stage4.py`, Stage 4 figures, `stage4` CLI subcommand.

@@ -442,9 +442,16 @@ def f8_r_vs_W(res: dict):
                         ms=5 if dense_only else 6, lw=1.2, label=f"L = {L}")
         ax.set(xlabel="disorder W  (units of t)")
     ax = axes[0]
-    for v, lab in ((GOE_R, "GOE 0.531"), (POISSON_R, "Poisson 0.386")):
+    # Poisson label sits left of centre: the W = 60-100 points lie on the line at the right.
+    for v, lab, x, ha in ((GOE_R, "GOE 0.531", 0.98, "right"), (POISSON_R, "Poisson 0.386", 0.30, "left")):
         ax.axhline(v, **PRED)
-        ax.text(29.5, v + 0.004, lab, color=INK2, fontsize=10, ha="right", va="bottom")
+        ax.text(x, v + 0.004, lab, color=INK2, fontsize=10, ha=ha, va="bottom",
+                transform=matplotlib.transforms.blended_transform_factory(ax.transAxes, ax.transData))
+    # Log W: the follow-up points reach W = 100; a linear axis would crush W = 6-30.
+    ax.set_xscale("log")
+    ax.set_xticks([6, 10, 16.5, 30, 60, 100])
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.set_ylabel(r"$\langle \tilde r \rangle$  (central 10 % of levels)")
     ax.legend(loc="lower left", fontsize=10)
     ax = axes[1]
