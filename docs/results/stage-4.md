@@ -1,0 +1,119 @@
+# Stage 4: level-spacing ratio on periodic cubes (tests docs/analytics.tex, Sec. 6)
+
+Pre-registered criteria: `docs/results/stage-4-acceptance.md` (committed 3463897, before any code or data).
+Production (option b, approved): L = 6, 8, 10, 12, 14; dense W = 13–19 (step 0.25), coarse W = 6–10 and 22–30;
+central 10 % of levels; 300–3500 realisations per dense point (SE 0.0010–0.0012).
+592 jobs, 6782 s wall on 8 workers, 15.1 core-h (projected 6606 s, ratio 1.03).
+Raw output: `results/full/stage4/analysis.json`; log `results/full/stage4_run.log`.
+Figures: `docs/results/stage-4-figures/` (F8, F9, S5).
+
+## 1. Results
+
+**The level ratio shows the transition and crosses near the transfer-matrix W_c, but at L ≤ 14 it does not
+measure ν, and it does not reach the Poisson limit by W = 30.**
+
+| # | Criterion | Verdict | Numbers |
+|---|---|---|---|
+| A1–A4 | Kernel gate | pass | W = 0 spectrum to 1e-10; GOE at n = 2744: 0.5275 ± 0.0028 (−1.1σ); Poisson within 3σ |
+| A5 | Shift-invert | n/a | dense diagonalisation used throughout |
+| A6 | Error bars | pass | batch-mean χ² = 357/350 (Q = 0.38), pull sd 0.95. Naive per-level SE is 16 % too small (ratio 1.16, L = 8, W = 16.5) |
+| C1 | Extended limit | **pass** | W = 6, L = 14: 0.5316 ± 0.0012 (GOE 0.5307, dev +0.0009) |
+| C2 | Localized limit | **FAIL** | W = 30, L = 14: 0.4104 ± 0.0014 (Poisson 0.3863, dev +0.024, tolerance 0.01) |
+| C3 | Ordering flips | **marginal** | pair 6–14: z = +2.0 at W = 14 (needed ≥ 3), z = −8.8 at W = 19 |
+| C4 | Crossing value between limits | **pass** (after bug 2) | 8 resolvable pairs: r_x = 0.5157–0.5214, all > 40σ above Poisson and ≥ 3σ below GOE (10–12 borderline at 3.00σ). As first coded: FAIL |
+| C5 | W_c vs Stage 3 (16.68 ± 0.18) | pass, **no power** | scaling fit W_c = 16.06 ± 0.88, z = −0.7; that fit is not constrained (below) |
+| C6 | ν | not constrained | ν = 0.51 ± 0.38, at the lower bound 0.5; 336 of 500 refits on a bound |
+
+- **Crossings** (local quadratic, 9 points, 2000 bootstrap draws):
+
+  | pair | W_x | r_x |
+  |---|---|---|
+  | 6–14 | 16.39 ± 0.19 | 0.5165 ± 0.0013 |
+  | 6–10 | 16.48 ± 0.28 | 0.5159 ± 0.0015 |
+  | 6–8 | 16.54 ± 0.48 | 0.5157 ± 0.0025 |
+  | 6–12 | 15.64 ± 0.29 | 0.5200 ± 0.0016 |
+  | 8–10 | 16.24 ± 0.49 | 0.5175 ± 0.0029 |
+  | 8–14 | 16.01 ± 0.40 | 0.5188 ± 0.0026 |
+  | 10–14 | 15.96 ± 0.36 | 0.5192 ± 0.0024 |
+  | 10–12 | 15.48 ± 0.51 | 0.5214 ± 0.0031 |
+  | 8–12, 12–14 | no resolvable crossing (curves equal within errors over W 13–19) | – |
+
+  - The most precise pair, 6–14, is 1.1σ below the Stage 3 W_c (combined error 0.26).
+  - All eight W_x lie at or below 16.68. They share sizes, so they are not independent and I do not average them.
+  - No drift with L can be measured: errors grow to 0.4–0.5 for pairs without L = 6.
+- **Scaling fit.** Smallest adequate n_R (Q ≥ 0.05) as in Stage 3. Every row except one has more than 25 % of
+  refits on a bound (†), so its parameters are not constrained:
+
+  | row | n_R | W_c | ν | refits on bound |
+  |---|---|---|---|---|
+  | all dense † | 1 | 16.06 ± 0.88 | 0.51 ± 0.38 | 336 |
+  | L ≥ 8 † | 2 | 16.83 ± 0.29 | 1.04 ± 0.22 | 248 |
+  | W 14–18 † | 1 | 16.34 ± 0.75 | 0.81 ± 0.59 | 274 |
+  | no irrelevant term | 1 | 15.80 ± 0.12 | 1.69 ± 0.10 | 0 |
+  | 5 % window | – | no adequate converged model | – | – |
+
+  - The one tight row (no irrelevant term) puts W_c 4.1σ below Stage 3. That model family is known to be biased
+    when corrections exist (Stage 3 synthetic test: W_c off by 28σ). Q = 0.31 here only means the noise is too
+    large to reject it. It is a warning about drift, not a measurement.
+  - This matches the pre-data validation (step 5): at this design, fit sd was 1.05 for W_c and 0.68 for ν.
+- **C2 diagnostic** (`scripts/stage4_c2_diagnostic.py`, 200 realisations per point, not production): ⟨r̃⟩ does reach
+  Poisson at stronger disorder. W = 100: 0.3858 ± 0.0029 (L = 8), 0.3875 ± 0.0022 (L = 10), 0.3889 ± 0.0019 (L = 12).
+  At W = 30 it still falls with L (0.443, 0.436, 0.422, 0.416, 0.410 for L = 6–14). So the kernel is not biased:
+  W = 30 is not deep enough in the localized phase at these sizes. The pre-registered test point was the problem.
+  C2 stays FAIL as registered.
+- **5 % window.** Values agree with the 10 % window within errors at the coarse points (e.g. W = 30, L = 14: 0.4110
+  vs 0.4104). Its larger errors leave the scaling fit with no converged adequate model.
+
+**Bottom line for the project.** The level ratio independently shows the transition. ⟨r̃⟩ is GOE-like below
+W ≈ 14, the curves fan out above W ≈ 17 in the localized direction, and crossings fall at W ≈ 15.5–16.5 with
+r_x ≈ 0.516–0.521. That agrees with the transfer-matrix W_c at about 1σ for the best pair. It does not give an
+independent ν: at L ≤ 14 the curves are too close on the extended side (spread ~0.003 at W = 14).
+
+## 2. Walkthrough
+1. Criteria pre-registered (`stage-4-acceptance.md`).
+2. Kernel `anderson/levels3d.py`: sparse periodic Hamiltonian, dense `eigvalsh`, central window by count,
+   r̃ with NaN for exact degeneracies. Tests A1–A4 (fast and slow).
+3. Pilot (`scripts/stage4_pilot.py`): cost per realisation and per-realisation sd. Set the design (options a–c).
+4. Production grid `anderson/stage4.py`: seeds keyed on (L, W, batch); per-realisation means stored.
+5. Pre-data fitter validation on a pilot-based r̃ fixture (`stage4.validate_r_fitter`).
+6. Analysis: realisation bootstrap, A6, crossings and scaling fit via Stage 3 functions, C1–C6.
+7. Production run, analysis, C2 diagnostic, figures.
+
+## 3. What works well
+- The criteria, analysis and figures were all fixed and tested on synthetic data before the data existed.
+  The fitter's lack of power was found before seeing any result, so C6 cannot be blamed on the data.
+- The error model holds: batch χ² Q = 0.38, pull sd 0.95. The run matched its projection (ratio 1.03).
+- The kernel reaches both limits: GOE at W ≤ 10 (C1), Poisson at W = 100 (diagnostic).
+- Stage 3's crossing and fit code was reused by import. `validate_fitter` gained `truth=` with Stage 3 defaults
+  unchanged (Stage 3 tests pass).
+
+## 4. Bugs
+| # | Cell / file | Bug | Effect | Fix |
+|---|---|---|---|---|
+| 1 | `tests/conftest.py`, `pyproject.toml` | pytest plugins (hydra, typeguard, zarr, anyio) imported numpy before the BLAS thread limit | Fast suite 224 s at 820 % CPU; production workers fell to ~50 % for ~5 min | Plugins disabled in addopts; regression test checks numpy is not preloaded |
+| 2 | `stage4.crossings` | A pair with a grid sign change but no root in the local fit was marked `crosses=True` with W_x = NaN | C4 failed on two pairs that have no crossing value (8–12, 12–14) | `_resolved()`: such pairs are "no resolvable crossing"; regression test. Verdict changed FAIL → pass; both are reported |
+| 3 | my workflow | A heredoc piped into `conda run` never ran (conda run does not forward stdin) | An edit silently did nothing; caught by an empty `git diff` | Used the Edit tool; no code change |
+
+## 5. Method improvements (not done)
+1. **Fix ν, fit W_c.** With ν fixed at the Stage 3 value (1.58), a fit for W_c alone might be constrained. That is a
+   prior, so it must be labelled as such. A synthetic check first would show whether it helps.
+2. **Localized limit at W = 60–100.** Production points there would make C2 a fair test. Cheap: L ≤ 12 costs minutes.
+3. **Larger L.** Option c (L = 16, ~85 core-h) would add lever arm, but the pre-data validation suggests one more
+   size will not constrain ν. Not recommended without a synthetic check at L = 16.
+4. **Energy-resolved window.** A fixed energy width instead of a fixed fraction would remove the small change in
+   window width with W. The 5 % / 10 % agreement suggests the effect is small.
+
+## 6. Suggested order of work
+1. Decide how Stage 4 enters the write-up: as a cross-check of W_c (supported at ~1σ) and the limits, not of ν.
+2. If a firmer W_c is wanted: improvement 1, synthetic check first (no compute beyond minutes).
+3. Optional: improvement 2, to turn C2 into a fair test.
+
+## 7. Changes made
+| Before | Problem | Now | Why it matters |
+|---|---|---|---|
+| Plan: dense W = 14–19 | Pilot put the 8/12 crossing at or below 15 | Dense W = 13–19 (approved before data) | Low crossings stay inside the window |
+| Plan: A5 shift-invert check | Dense `eigvalsh` is 2 s at n = 2744 | Dense only; A5 not applicable | No approximation in the eigenvalues |
+| `validate_fitter` hard-coded the Λ truth | Could not validate the r̃ fit | `truth=`, `truth_model=` arguments | One validator for both stages |
+| Tests used all cores | Bug 1 | One BLAS thread enforced | Tests no longer slow production runs |
+| NaN crossings counted | Bug 2 | Unresolved pairs reported separately | C4 judges only pairs with a value |
+| `run.py`: stage1–3 | – | `stage4`; `figures` includes F8, F9, S5 | One command regenerates all figures |

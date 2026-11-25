@@ -11,8 +11,7 @@ scaling, level-spacing ratios).
 | 1 | 1D transfer matrix | done (v1): `docs/results/stage-1.md` |
 | 2 | 3D bars, Λ_M | done (v2): `docs/results/stage-2.md` |
 | 3 | crossings, slope, scaling fit | done (v3): `docs/results/stage-3.md` |
-| 3 | Crossings, slopes, FSS collapse | — |
-| 4 | Level-spacing ratio on cubes | — |
+| 4 | Level-spacing ratio on cubes | done (v4): `docs/results/stage-4.md` |
 
 ## Environment
 Use the `compbio` conda env. Exact versions are in `environment.yml`, and every
@@ -25,6 +24,8 @@ python -m anderson.run stage1           # full, ~45 s on 8 workers
 python -m anderson.run stage2 --quick   # smoke test, ~2 s
 python -m anderson.run stage2           # full, ~32 min on 8 workers (4.2 core-h)
 python -m anderson.run stage3           # no simulation; analyses the Stage 2 cache, ~2 min
+python -m anderson.run stage4 --quick   # smoke test, seconds
+python -m anderson.run stage4           # full, ~1.9 h on 8 workers (15 core-h), then analysis
 python -m anderson.run figures          # regenerate all figures from cache only
 ```
 

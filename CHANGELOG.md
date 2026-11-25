@@ -1,5 +1,34 @@
 # Changelog
 
+## v4: Stage 4, level-spacing ratio (2026-11-25, branch stage-4)
+
+Report: `docs/results/stage-4.md`. Criteria: `docs/results/stage-4-acceptance.md` (pre-registered).
+Figures: `docs/results/stage-4-figures/` (F8, F9, S5).
+
+### Results
+- 592 jobs, L = 6-14, 6782 s wall / 15.1 core-h (projected 6606 s).
+- C1 pass: W = 6, L = 14 gives 0.5316 +- 0.0012 (GOE 0.5307).
+- C2 FAIL: W = 30, L = 14 gives 0.4104 +- 0.0014 (Poisson 0.3863). Diagnostic: W = 100 reaches
+  0.3858-0.3889 for L = 8-12, so W = 30 was too shallow, not a kernel bias.
+- C3 marginal: z = +2.0 at W = 14 (needed 3), -8.8 at W = 19.
+- C4 pass after bug fix (8 resolvable pairs, r_x 0.516-0.521); as first coded FAIL.
+- Crossing 6-14: W_x = 16.39 +- 0.19, 1.1 sigma below Stage 3 W_c 16.68.
+- Scaling fit not constrained (as predicted by the pre-data validation, fit sd 1.05 / 0.68):
+  W_c 16.06 +- 0.88, nu 0.51 at bound, 336/500 refits on a bound. C5 passes with no power; nu not measured.
+
+### Added
+- `anderson/levels3d.py`, `anderson/stage4.py`, Stage 4 figures, `stage4` CLI subcommand.
+- `scripts/stage4_pilot.py`, `scripts/stage4_c2_diagnostic.py`.
+- Tests: kernel known answers (16 fast, 1 slow), pipeline and analysis (13), BLAS-thread regression (2).
+
+### Changed
+- Dense grid starts at W = 13 (plan: 14), approved before data.
+- `stage3.validate_fitter` takes `truth=` and `truth_model=`; Stage 3 defaults unchanged.
+
+### Fixed
+- Tests ignored the one-BLAS-thread setting because pytest plugins imported numpy first.
+- Crossings with no root in the local fit were counted as crossings with W_x = NaN.
+
 ## v3: Stage 3, crossings, slope and scaling fit (2026-11-23, branch stage-3)
 
 Report: `docs/results/stage-3.md`. Figures: `docs/results/stage-3-figures/` (F5-F7, S4). No new simulation.
