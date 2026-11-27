@@ -1,5 +1,50 @@
 # Stage 2 — 3D bars, Λ_M(W) (tests docs/analytics.tex, Sec. 3)
 
+## In plain words: does a wave die faster in thin bars or thick ones?
+
+**The question.** In 3D, weak disorder gives a metal and strong disorder an insulator. Somewhere in
+between, near W ≈ 16.5, is the transition. Stage 2 measures the raw data needed to find it.
+
+**The idea.** We can't simulate an infinite 3D crystal, so we use long bars with an M × M cross
+section and measure how far a wave travels along them (ξ_M). The useful number is Λ_M = ξ_M/M,
+the decay length in units of the bar's width.
+- In a metal, thicker bars let the wave go relatively further: Λ_M grows with M.
+- In an insulator the wave is stuck no matter how thick the bar: Λ_M shrinks with M.
+- At the transition Λ_M doesn't depend on M, so the curves for different M cross.
+
+**How we did it.**
+1. **Build a bar.** M × M cross section (M = 4 to 12), wrapped around at the sides, random site
+   energies between −W/2 and +W/2.
+2. **Step along it.** Same transfer-matrix idea as Stage 1, but now each step is a 2M² × 2M² matrix.
+   We track M² directions at once and re-orthogonalise them every 5 steps (QR), so the slowest-decaying
+   direction doesn't get swamped by faster ones. The slowest decay rate gives ξ_M.
+3. **Run until precise.** Each run extends until its error is ≤ 0.6%. Four independent runs per
+   point give about 0.3%.
+4. **Grid.** 9 sizes × 21 disorders, 756 runs, 4.2 core-hours.
+
+**How we know the code is right.**
+- **Exact checks.** A clean bar matches the analytic answer to 10⁻⁸. Bars with uncoupled channels
+  equal separate 1D chains to 10⁻¹⁰. All the decay rates sum to zero, as physics requires, to 10⁻¹⁰.
+- **Numerical accuracy.** Re-orthogonalising every 2 steps instead of 5 changes ξ by ≤ 8×10⁻¹¹, far
+  below the statistical error.
+- **Error bars are honest.** The four runs at each point scatter exactly as their error bars predict
+  (χ² = 577 for 567 expected). Grouping data into longer blocks doesn't change the errors, so
+  neighbouring steps aren't secretly correlated.
+- **Restartable and reproducible.** A run split in two through save/load is bit-identical to one
+  continuous run.
+- **Rules written before the data.** All checks were in code before production.
+
+**What we found.**
+- All 36 pairs of sizes cross between W = 14 and 19. Rough crossing near W ≈ 16.5, Λ ≈ 0.58, as
+  predicted.
+- Below the crossing Λ_M grows with M, above it Λ_M falls, in every step at |z| ≥ 4.9.
+- The crossing drifts with size (16.36 for sizes 4–8 to 16.56 for 6–12). That drift is expected
+  from finite-size corrections, and Stage 3 handles it.
+- No significant odd/even M effect (z = −1.8).
+
+**Why it matters.** This is the main dataset. Stage 3 extracts the critical disorder and exponent
+from these 189 points, so their precision and honest error bars set the limits of everything after.
+
 Run: `python -m anderson.run stage2` with commit `b2f5062` (clean), 756 jobs
 (9 sizes × 21 disorders × 4 replicas). It took **1897 s wall and 4.21 core-h on 8 workers
 (projected: 1893 s)**. Quick mode takes 2 s. All numbers below come from
