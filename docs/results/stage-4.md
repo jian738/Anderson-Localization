@@ -1,5 +1,65 @@
 # Stage 4: level-spacing ratio on periodic cubes (tests docs/analytics.tex, Sec. 6)
 
+## In plain words: do the energy levels "repel"?
+
+**The question.** Does an electron in a disordered crystal spread out (a metal) or get stuck (an
+insulator)? Stages 1–3 answered this by watching how fast a wave dies along a long bar. Stage 4 asks
+the same question a different way: by looking only at the list of allowed energies.
+
+**The idea.** When electrons spread out, neighbouring energy levels "know about" each other and push
+apart. Their spacings are regular, like people in a queue keeping their distance. When electrons are
+stuck in separate places, the levels ignore each other. Their spacings are random, like raindrops
+landing on a line.
+
+**What we measure.** For every three neighbouring levels we take the smaller gap divided by the
+larger one, called r̃. Averaged over many levels:
+- r̃ ≈ 0.53 means the levels repel (metal, the "GOE" value).
+- r̃ ≈ 0.39 means the levels are independent (insulator, the "Poisson" value).
+
+**How we did it.**
+1. **Build a crystal.** Make a cube of L × L × L sites. Give each site a random energy between −W/2
+   and +W/2. Let electrons hop between neighbouring sites. The edges wrap around, so there are no
+   surfaces to distort the result.
+2. **Get all its energies.** Write this as a matrix and compute every eigenvalue exactly. A 14³ cube
+   has 2,744 of them.
+3. **Use only the middle.** Keep the central 10% of the levels. That is where the transition happens,
+   and where the level density is roughly constant.
+4. **Repeat.** Average r̃ over hundreds to thousands of random crystals per (L, W) point. Each crystal
+   is one independent sample.
+5. **Find the crossing.** Plot r̃ against W for each cube size. The point where the curves cross is W_c.
+6. **Error bars.** Resample whole crystals (a bootstrap) to get uncertainties. Levels from the same
+   crystal are correlated, so treating each level as independent would make the error bars about 16%
+   too small.
+
+**How we know the code is right.**
+- **Known answers first.** With no disorder the energies have an exact formula, and the code matches
+  it to 10⁻¹⁰.
+- **Reference cases.** Pure random matrices with known answers give r̃ = 0.5307 (GOE) and 0.3863
+  (Poisson), and the code reproduces both within error. We also checked these two cases are far enough
+  apart that the test could actually fail.
+- **Test the fitter on fake data.** Before touching real data, we fed the fitting routine synthetic
+  curves with a known W_c and ν. It recovered W_c but could not pin down ν at these sizes. That warned
+  us in advance not to trust ν.
+- **Rules written before the data.** The pass/fail criteria (C1–C6) were fixed and committed before
+  production ran. Checks added afterwards are labelled "post hoc."
+- **Reproducible.** Every random crystal comes from a fixed seed tied to its (L, W). Reruns are
+  bit-identical, and adding new points doesn't change old ones (this was a bug we fixed, and a test
+  now guards it).
+- **Error bars check out.** Batches of the data scatter as much as the error bars predict (χ² = 357
+  for 350 expected).
+
+**What we found.**
+- The metal limit is correct: r̃ = 0.5316 ± 0.0012 at weak disorder.
+- The insulator limit only appears at very strong disorder. At W = 30 we got 0.41, not 0.39, so check
+  C2 failed. At W = 100 it reached 0.3897 (post hoc).
+- The curves cross at W_c ≈ 16.1 ± 0.9, which agrees with Stage 3's 16.68 but with a wide error. The
+  best single pair of sizes (6 and 14) gives 16.39 ± 0.20.
+- As the fake-data test predicted, the cubes are too small to pin down ν.
+
+**Why it matters.** Two unrelated methods, wave decay and level statistics, point to the same
+transition. In drug-discovery terms, it is like confirming a hit with an orthogonal assay. The
+fake-data test plays the role of validating an assay on known actives before you screen.
+
 Pre-registered criteria: `docs/results/stage-4-acceptance.md` (committed 3463897, before any code or data).
 Production (option b, approved): L = 6, 8, 10, 12, 14; dense W = 13–19 (step 0.25), coarse W = 6–10 and 22–30;
 central 10 % of levels; 300–3500 realisations per dense point (SE 0.0010–0.0012).
