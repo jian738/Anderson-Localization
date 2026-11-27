@@ -1,5 +1,50 @@
 # Stage 1 — 1D transfer matrix (tests docs/analytics.tex, Sec. 2)
 
+## In plain words: how far does a wave get along a disordered wire?
+
+**The question.** In a perfect one-dimensional wire an electron wave travels forever. Add random
+bumps and the wave dies off exponentially. The distance over which it dies is the localization
+length ξ. Theory predicts ξ exactly for weak disorder: ξ ≈ 96(1 − E²/4)/W² at most energies, and a
+special value 105.05/W² at the band centre (E = 0). Stage 1 checks these formulas, and checks that
+the code is good enough to trust for the 3D stages.
+
+**The idea.** Instead of solving the whole wire at once, we step along it site by site. Each step
+is a small 2 × 2 matrix (the "transfer matrix"). Multiply many of them and the wave's size grows or
+shrinks at a steady rate. That rate is 1/ξ.
+
+**How we did it.**
+1. **Build a wire.** Give each site a random energy between −W/2 and +W/2.
+2. **Step along it.** Multiply transfer matrices for up to 10⁵ sites, rescaling the vector every
+   step so the numbers never overflow. Record its growth at checkpoints.
+3. **Throw away the start.** The first 10ξ sites are discarded, because the wave needs time to
+   forget its arbitrary starting value.
+4. **Repeat.** Average over many independent wires, sized so each point is 0.06–0.1% precise.
+5. **Extrapolate.** Plot ξW² against W² and extend the line to W = 0, where the theory is exact.
+6. **Finite wires.** Separately, put a disordered segment between clean leads and measure how much
+   of the wave gets through (transmission T), for lengths from 0.1ξ to 10ξ.
+
+**How we know the code is right.**
+- **Exact checks.** A single impurity gives the textbook transmission formula, and probability is
+  conserved (what is transmitted plus what is reflected equals 1).
+- **Starting point doesn't matter.** Four different starting vectors give the same ξ within 0.64
+  standard errors, and identical values (to 10⁻¹⁶) after a long burn-in.
+- **A test that could fail.** The band-centre value must land near 105, not the generic 96. It came
+  out 129σ above 96, so the code sees the special E = 0 effect.
+- **Rules written before the data.** The fit models and pass/fail thresholds were fixed in code
+  before the production run.
+- **Reproduces earlier work.** An independent rerun of your earlier sandbox numbers agrees within 0.6σ.
+
+**What we found.**
+- Band centre: ξW² → 104.93 ± 0.07, against the predicted 105.045 (−1.6σ). Pass.
+- Generic energies: 4 of 5 pass. E = 1.0 is "marginal" (−2.5σ) under the pre-registered model
+  choice, and −0.7σ with the same model as the other energies. The second number is post hoc.
+- The ~1% shortfall seen earlier is a real O(W²) correction, not a start-up artefact.
+- ⟨ln T⟩ = −2L/ξ holds at every length. The claim Var(ln T) = 2|⟨ln T⟩| only holds for the
+  increments and only for long wires (L ≳ 3ξ).
+
+**Why it matters.** 1D is the one case with an exact answer. Matching it is the known-actives check
+for the code before it is used in 3D, where no exact answer exists.
+
 Run: `python -m anderson.run stage1` with commit `7883795`, 224 jobs.
 It took 44 s wall and 349 core-s on 8 workers (projected: 43 s). Quick mode takes 1.5 s.
 All numbers below come from `results/full/stage1/analysis.json`, which is regenerated from the
