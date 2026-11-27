@@ -1,5 +1,50 @@
 # Stage 3: crossings, slope method, corrections-to-scaling fit (tests docs/analytics.tex, Sec. 3)
 
+## In plain words: where exactly is the transition, and how sharp is it?
+
+**The question.** Stage 2 showed the curves cross near W ≈ 16.5. Stage 3 turns that into numbers
+with error bars: the critical disorder W_c, and the exponent ν, which says how fast the localization
+length blows up near the transition. Simple one-loop theory predicts ν = 1; earlier numerical work
+gives about 1.57.
+
+**The idea.** Near the transition every curve Λ_M(W) should be the same function of one combined
+variable, (W − W_c)·M^(1/ν). Find the W_c and ν that make all sizes collapse onto one curve. Small
+bars add a correction that fades as M grows (the "irrelevant" term, with exponent y < 0), so the
+fit includes it.
+
+**How we did it.** No new simulation; everything uses the 189 Stage 2 points.
+1. **Crossings.** Fit a smooth local curve to each size and find where pairs of sizes cross.
+2. **Slope method.** At the crossing, the slope of Λ_M grows like M^(1/ν). Fitting log-slope against
+   log-M gives ν directly.
+3. **Full scaling fit.** Fit all points at once with W_c, ν, y and a polynomial for the master curve.
+   Use the simplest polynomial that fits adequately (probability Q ≥ 0.05).
+4. **Error bars by resampling.** Resample each point's raw blocks and refit, 500–2000 times.
+5. **Stability table.** Refit with smaller sizes dropped, odd or even sizes only, and narrower W
+   windows, to see whether answers depend on these choices.
+
+**How we know the code is right.**
+- **Fake data with a known answer.** Before touching real data, we made 500 synthetic datasets with
+  known W_c = 16.5, ν = 1.57, y = −2.5, using the real layout and error bars. The fitter recovered
+  16.51, 1.564 and −2.55.
+- **Error bars that cover.** On the fake data, the standard curvature-based errors were too small, so
+  we switched to resampling, which covers the truth 68–69% of the time, as a 1σ interval should.
+- **A test that can say no.** Fitting fake data without the correction term gives a clearly bad fit
+  (Q ≈ 10⁻²⁵), so a good Q on the real data means something.
+- **One answer from many starts.** 81 different starting guesses all reach the same best fit.
+
+**What we found.**
+- ν = 1 is ruled out in all 11 slope-method variants (z = −13 to −43). Slope method: ν = 1.55 ± 0.03.
+- Full fit: W_c = 16.68 ± 0.18, ν = 1.58 ± 0.17, both consistent with the benchmark (16.54, 1.57).
+- The crossings drift with size (z = 3.5) and the correction term is required, but its exponent y
+  is not pinned down at M ≤ 12.
+- The simple pre-registered model (n_R = 2) fails; the next one up is used, and that choice is flagged
+  as data-driven.
+- The answers shift when sizes or windows are dropped, so the real uncertainty is larger than the
+  headline error bars.
+
+**Why it matters.** These are the numbers the project's prediction box asks for. The stability table
+is the honest part: like checking that a hit list doesn't change when you drop one assay plate.
+
 No new simulation. Every number comes from the 189 cached Stage 2 points
 (M = 4-12, W = 14-19, 0.25-0.31 % each) through `python -m anderson.run stage3`
 (about 2 min). Raw output: `results/full/stage3/{crossings,slope,scaling,analysis}.json`.
